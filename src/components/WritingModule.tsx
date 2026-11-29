@@ -1612,7 +1612,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
     isMicroPracticeMode || isHistoryMode || currentStep === 'catalog';
 
   return (
-    <div className="workspace-module">
+    <div className="workspace-module" data-writing-session={!showTopTaskSwitcher || undefined}>
       {showTopTaskSwitcher && (
         <nav aria-label="写作导航" className="workspace-toolbar workspace-toolbar--inset module-nav select-none">
           <button
