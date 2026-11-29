@@ -608,7 +608,7 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
            =================================================================== */}
         <div className="workspace-toolbar">
           {/* Left 4 Top-Level Category Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <nav aria-label="笔记分类" className="module-nav">
             {NOTE_FILTER_TABS.map((tab) => {
               const isSelected = selectedFilter === tab.key;
               return (
@@ -617,17 +617,13 @@ export const NotesModule: React.FC<NotesModuleProps> = ({
                   type="button"
                   onClick={() => setSelectedFilter(tab.key)}
                   aria-pressed={isSelected}
-                  className={`rounded-lg px-3.5 py-1.5 text-xs transition-all ${
-                    isSelected
-                      ? 'skeuo-switch-thumb font-semibold text-[#262523]'
-                      : 'text-[#8C867E] hover:text-[#262523]'
-                  }`}
+                  className="module-nav-item"
                 >
                   {tab.label}
                 </button>
               );
             })}
-          </div>
+          </nav>
 
           {/* Right Symmetrical Search Filter + [ + 新建笔记 ] */}
           <div className="flex min-w-0 max-w-full items-center gap-2">

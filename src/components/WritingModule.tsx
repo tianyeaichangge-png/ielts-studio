@@ -1613,36 +1613,33 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
 
   return (
     <div className="workspace-module">
-      {/* TOP 3-SEGMENT SUB-NAVIGATION BAR: [ Task 1 | Task 2 | 小练习 ] */}
       {showTopTaskSwitcher && (
-        <div className="workspace-toolbar workspace-toolbar--center select-none">
-          <nav aria-label="写作导航" className="segmented-control skeuo-groove">
-            <button
-              type="button"
-              onClick={() => handleTopTaskTypeSwitch('task1')}
-              aria-pressed={!isMicroPracticeMode && displayedTaskType === 'task1'}
-              className={!isMicroPracticeMode && displayedTaskType === 'task1' ? 'skeuo-switch-thumb' : ''}
-            >
-              Task 1
-            </button>
-            <button
-              type="button"
-              onClick={() => handleTopTaskTypeSwitch('task2')}
-              aria-pressed={!isMicroPracticeMode && displayedTaskType === 'task2'}
-              className={!isMicroPracticeMode && displayedTaskType === 'task2' ? 'skeuo-switch-thumb' : ''}
-            >
-              Task 2
-            </button>
-            <button
-              type="button"
-              onClick={handleEnterMicroPractice}
-              aria-pressed={isMicroPracticeMode}
-              className={isMicroPracticeMode ? 'skeuo-switch-thumb' : ''}
-            >
-              小练习
-            </button>
-          </nav>
-        </div>
+        <nav aria-label="写作导航" className="workspace-toolbar workspace-toolbar--inset module-nav select-none">
+          <button
+            type="button"
+            onClick={() => handleTopTaskTypeSwitch('task1')}
+            aria-pressed={!isMicroPracticeMode && displayedTaskType === 'task1'}
+            className="module-nav-item"
+          >
+            Task 1
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTopTaskTypeSwitch('task2')}
+            aria-pressed={!isMicroPracticeMode && displayedTaskType === 'task2'}
+            className="module-nav-item"
+          >
+            Task 2
+          </button>
+          <button
+            type="button"
+            onClick={handleEnterMicroPractice}
+            aria-pressed={isMicroPracticeMode}
+            className="module-nav-item"
+          >
+            小练习
+          </button>
+        </nav>
       )}
       {isMicroPracticeMode ? (
         <MicroPracticeView
@@ -1661,24 +1658,18 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
             {/* Catalog Header & Top Chart Type Filter Bar */}
             <div className="workspace-toolbar workspace-toolbar--inset">
               {/* Left Chart Type Filter Pills: 全部 | 折线图 | 柱状图 | 饼图 | 表格 | 地图 | 流程图 */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {TASK1_CATALOG_FILTERS.map((cat) => {
-                  const isActive = selectedTask1Category === cat.key;
-                  return (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      onClick={() => setSelectedTask1Category(cat.key)}
-                      className={`rounded-lg px-3 py-1 text-xs transition-all ${
-                        isActive
-                          ? 'skeuo-switch-thumb font-semibold text-[#262523]'
-                          : 'text-[#7A7873] hover:text-[#262523]'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  );
-                })}
+              <div className="module-nav" role="group" aria-label="Task 1 题型">
+                {TASK1_CATALOG_FILTERS.map((cat) => (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setSelectedTask1Category(cat.key)}
+                    aria-pressed={selectedTask1Category === cat.key}
+                    className="module-nav-item"
+                  >
+                    {cat.label}
+                  </button>
+                ))}
               </div>
 
               {/* Right Symmetrical [ 历史批改 ] Tactile Button */}
@@ -1915,24 +1906,18 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
             {/* Catalog Header & Top Theme Filter Bar */}
             <div className="workspace-toolbar workspace-toolbar--inset">
               {/* Gentle Theme Filter Pills */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                {TASK2_CATALOG_FILTERS.map((cat) => {
-                  const isActive = selectedCategory === cat.key;
-                  return (
-                    <button
-                      key={cat.key}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat.key)}
-                      className={`rounded-lg px-3 py-1 text-xs transition-all ${
-                        isActive
-                          ? 'skeuo-switch-thumb font-semibold text-[#262523]'
-                          : 'text-[#7A7873] hover:text-[#262523]'
-                      }`}
-                    >
-                      {cat.label}
-                    </button>
-                  );
-                })}
+              <div className="module-nav" role="group" aria-label="Task 2 题型">
+                {TASK2_CATALOG_FILTERS.map((cat) => (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat.key)}
+                    aria-pressed={selectedCategory === cat.key}
+                    className="module-nav-item"
+                  >
+                    {cat.label}
+                  </button>
+                ))}
               </div>
 
               {/* Task 2 Exclusive History Archive Entry Button (Always Visible on Right of Top Filter Bar) */}
@@ -2308,7 +2293,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
               <div>
                 {/* Left Page Top Bar */}
                 <div className="pane-toolbar select-none">
-                  <div className="flex items-center gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     {!isHistoryMode && (
                       <button
                         type="button"

@@ -49,14 +49,6 @@ const toolbarClass =
 const keyboardFocusClass =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA5B25]';
 
-function filterButtonClass(isActive: boolean): string {
-  return `min-h-8 rounded-lg border px-3 py-1.5 font-sans text-xs transition-colors ${keyboardFocusClass} ${
-    isActive
-      ? 'skeuo-switch-thumb font-semibold text-[#2C2A29]'
-      : 'border-transparent text-[#8C867E] hover:text-[#2C2A29]'
-  }`;
-}
-
 /**
  * Renders an English sentence in Newsreader serif, coloring `**highlighted**` segments
  * in pure Braun Signal Orange (#EA5B25) text without any background box.
@@ -676,7 +668,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
                 <h2 className="text-sm font-semibold text-[#2C2A29]">小练习历史记录</h2>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="历史记录分类">
+              <div className="module-nav" role="group" aria-label="历史记录分类">
                 {(
                   [
                     { key: 'ALL', label: '全部' },
@@ -692,7 +684,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
                       type="button"
                       onClick={() => setHistoryFilter(tab.key)}
                       aria-pressed={isActive}
-                      className={filterButtonClass(isActive)}
+                      className="module-nav-item"
                     >
                       {tab.label}
                     </button>
@@ -950,21 +942,21 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
           <div className="micro-session">
             <div className={toolbarClass}>
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="skeuo-groove inline-flex items-center rounded-xl p-1" role="group" aria-label="练习任务">
+                <div className="module-nav" role="group" aria-label="练习任务">
                   {(['T1', 'T2'] as const).map((group) => (
                     <button
                       key={group}
                       type="button"
                       aria-pressed={taskGroup === group}
                       onClick={() => handleSelectGroup(group)}
-                      className={filterButtonClass(taskGroup === group)}
+                      className="module-nav-item"
                     >
                       {group === 'T1' ? 'Task 1' : 'Task 2'}
                     </button>
                   ))}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="练习题型">
+                <div className="module-nav" role="group" aria-label="练习题型">
                   {groupSubTypes.map((sub) => {
                     const isSelected =
                       !isFreeRewrite && currentSubTypeMeta.key === sub.key;
@@ -974,7 +966,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
                         type="button"
                         onClick={() => handleSelectSubType(sub.key)}
                         aria-pressed={isSelected}
-                        className={filterButtonClass(isSelected)}
+                        className="module-nav-item"
                       >
                         {sub.label}
                       </button>
@@ -991,7 +983,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
                     setErrorMsg(null);
                     setIsFreeRewrite((prev) => !prev);
                   }}
-                  className={isFreeRewrite ? filterButtonClass(true) : tactileMicroBtnClass}
+                  className="module-nav-item"
                 >
                   自由改写
                 </button>
