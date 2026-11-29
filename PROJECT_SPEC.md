@@ -75,12 +75,9 @@ rounded-md px-3 py-1 text-xs font-sans transition-all
 
 已完成 / 禁用态：`bg-[#EFECE6] text-[#8C867E] border border-[#DCD6CC] cursor-default`，文案前缀 `✓`（如 `✓ 已入库`、`✓ 已摘录`）。
 
-**分类胶囊（筛选栏）**
+**全局导航**：顶部品牌栏高 32px，品牌圆点 6px，中文标题 13px，英文铭牌 9px。左栏的暖灰色板由 `.app-sidebar` 内的变量管理。左栏默认宽 50px，模块按钮高 38px，图标 18px。悬停或键盘聚焦时，左栏覆盖式展开至 136px 并显示 13px 模块文字，动画 190ms，收起前延迟 110ms。选中项复用写作题型筛选的轻凸材质，搭配橙色图标和深色文字，图标颜色过渡 150ms。底部设置固定在窄栏中轴，始终显示 18px 灰色齿轮，悬停反馈限于 36px 方形按钮。
 
-- 选中：`bg-[#FAF8F5] text-[#2C2A29] font-medium shadow-xs border border-[#DCD6CC] rounded-lg px-3.5 py-1`
-- 未选中：`text-[#8C867E] hover:text-[#2C2A29] px-3.5 py-1`
-
-**凹槽拨杆**：顶部模块切换 `[ 背单词 | 写作 | 笔记 ]`、写作子模块 `[ Task 1 | Task 2 | 小练习 ]`，使用 `skeuo-switch-thumb` 凸起滑块。
+**模块导航与筛选**：词盒、笔记分类、写作 Task、题库筛选和小练习切换复用 `module-nav-item`。按键高 30px，字号 12px，内边距为上下 6px、左右 12px，圆角 8px。选中项使用暖白至浅暖灰的明暗过渡、细边框和浅外阴影，未选中项默认透明。各组延续各自的导航层级与用途。
 
 **主行动按钮**：`skeuo-btn-orange`（每屏仅一个，如「批改这一句」「提交批改」）。
 
@@ -104,7 +101,7 @@ rounded-md px-3 py-1 text-xs font-sans transition-all
 src/
 ├── App.tsx                         # 全局状态与 localStorage 汇总、跨模块回调
 ├── components/
-│   ├── Navbar.tsx                  # 顶部仪器栏 + 三档模块拨杆
+│   ├── Navbar.tsx                  # 顶部品牌栏与左侧模块导航、设置入口
 │   ├── ApiKeyModal.tsx             # DeepSeek API 设置（V4-Flash / V4-Pro 切换器）
 │   ├── VocabularyModule.tsx        # 背单词：手账词表 + 3D 抽认卡
 │   ├── WritingModule.tsx           # 写作：Task 1 / Task 2 题库、书写台、考官四模块报告

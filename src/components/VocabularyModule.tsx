@@ -871,7 +871,7 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
           TOP WORD-BOX CATEGORY FILTER BAR (Automatically Hidden in Deck View!)
          ===================================================================== */}
       {viewStep === 'list' && (
-        <div className="workspace-toolbar workspace-toolbar--inset !justify-start font-sans">
+        <nav aria-label="词盒分类" className="workspace-toolbar workspace-toolbar--inset module-nav">
           {WORD_BOX_TABS.map((tab) => {
             const isActive = selectedCategory === tab.id;
             const count = categoryCounts[tab.id];
@@ -885,13 +885,9 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
                   setSelectedCategory(tab.id);
                   setViewStep('list');
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-all duration-200 ${
-                  isLearningTab && learningPulse
-                    ? 'scale-105 bg-[#FAF0EC] font-semibold text-[#EA5B25] ring-2 ring-[#EA5B25]/50'
-                    : isActive
-                    ? 'skeuo-switch-thumb font-semibold text-[#262523]'
-                    : 'text-[#7A7873] hover:text-[#262523]'
-                }`}
+                aria-pressed={isActive}
+                data-learning-pulse={(isLearningTab && learningPulse) || undefined}
+                className="module-nav-item"
               >
                 {isLearningTab && count > 0 && (
                   <span className="h-1.5 w-1.5 rounded-full bg-[#EA5B25]" />
@@ -911,7 +907,7 @@ export const VocabularyModule: React.FC<VocabularyModuleProps> = ({
               </button>
             );
           })}
-        </div>
+        </nav>
       )}
 
       {/* =====================================================================
