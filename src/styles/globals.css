@@ -62,6 +62,14 @@
   margin-inline-start: var(--app-sidebar-width);
 }
 
+.app-workspace:has(> [data-writing-session]) {
+  margin-inline-start: 0;
+}
+
+.app-shell:has(> .app-workspace > [data-writing-session]) > .app-sidebar {
+  display: none;
+}
+
 .app-header {
   position: sticky;
   top: 0;
