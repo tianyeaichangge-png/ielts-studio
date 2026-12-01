@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Clock3, RotateCcw, Volume2 } from 'lucide-react';
+import { ArrowRight, Check, Clock3, RotateCcw, Volume2 } from 'lucide-react';
 import type { Grade, IPreview, RecordLogItem } from 'ts-fsrs';
 import {
   GRADES, canUndoRating, dueCards, intervalLabel, newCandidates, nextCard, pendingStep, saveRating, scheduler,
@@ -7,7 +7,7 @@ import {
 } from '../../lib/vocabularyStudy';
 import type { MemoryCard, StudyTask, Vocabulary, VocabularyStudy } from '../../lib/vocabularyStudy';
 import type { UpdateStudy } from '../../hooks/useVocabularyStudy';
-import { PaperProgress, speakWord } from './VocabularyUI';
+import { BackButton, PaperProgress, speakWord } from './VocabularyUI';
 
 function completionSound() {
   try {
@@ -82,7 +82,7 @@ export function VocabularySession({ study, task, update, now, exit, home, contin
   const due = dueCards(study, task.scope, now).length;
   return <div className="vs-session">
     <div className="vs-session-head">
-      <button className="vs-back" onClick={exit}><ArrowLeft size={17} />退出学习</button>
+      <BackButton onClick={exit} />
       <div><strong>{task.mode === 'new' ? '学习新词' : '复习'}</strong></div>
       <b>{summary.completed} / {task.queue.length}</b>
     </div>
@@ -96,7 +96,7 @@ export function VocabularySession({ study, task, update, now, exit, home, contin
       : <SessionSummary summary={summary} now={now} waiting={waiting} due={due} hasNew={newCandidates(study, task.scope).length > 0}
         home={home} startNew={startNew} continueReview={continueReview} />}
     <div className="vs-session-footer">
-      {canUndo && <button className="vs-link" disabled={undoing} onClick={() => void undo()}><RotateCcw size={14} />撤销上次评分</button>}
+      {canUndo && <button className="vs-btn" disabled={undoing} onClick={() => void undo()}><RotateCcw size={14} />撤销上次评分</button>}
     </div>
   </div>;
 }

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { BarChart3, BookOpen, GitBranch, Headphones, Map, MessageCircle, PenLine, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, BookOpen, GitBranch, Headphones, Map, MessageCircle, PenLine, X } from 'lucide-react';
 import { LIBRARIES } from '../../lib/vocabularyStudy';
 import type { Library } from '../../lib/vocabularyStudy';
 
@@ -11,6 +11,12 @@ export const libraryIcons = {
 
 export const shortDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' });
 export const reviewDate = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export function BackButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="vs-btn vs-back" onClick={onClick}>
+    <ArrowLeft size={16} aria-hidden="true" />返回
+  </button>;
+}
 
 export function PaperProgress({ value, label }: { value: number; label: string }) {
   return <div className="vs-progress" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>

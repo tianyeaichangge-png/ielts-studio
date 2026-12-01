@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { ArrowLeft, ChevronDown, Edit3, Plus, Search, Volume2 } from 'lucide-react';
+import { ChevronDown, Edit3, Plus, Search, Volume2 } from 'lucide-react';
 import { State } from 'ts-fsrs';
-import { CARD_STATE_LABELS, STATUS_LABELS, cardKey, changeCategories, inScope, scopeName, wordStatuses } from '../../lib/vocabularyStudy';
+import { CARD_STATE_LABELS, cardKey, changeCategories, inScope, scopeName, wordStatuses } from '../../lib/vocabularyStudy';
 import type { Library, Scope, VocabularyStudy, WordStatus } from '../../lib/vocabularyStudy';
 import type { UpdateStudy } from '../../hooks/useVocabularyStudy';
-import { CategoryButtons, reviewDate, speakWord, StudyDialog } from './VocabularyUI';
+import { BackButton, CategoryButtons, reviewDate, speakWord, StudyDialog } from './VocabularyUI';
+import { VocabularyStatusFilter } from './VocabularyStatusFilter';
 import { VocabularyWordEditor } from './VocabularyDialogs';
 
 type Operation = 'add' | 'remove' | 'replace';
 const operations: Record<Operation, string> = { add: '添加分类', remove: '移除分类', replace: '重新分类' };
-const filters = ['all', 'new', 'learning', 'due', 'stable'] as const;
 
 interface LibraryProps {
   scope: Scope;
@@ -67,23 +67,21 @@ export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBa
   }
 
   return <>
-    <button className="vs-back" onClick={onBack}><ArrowLeft size={17} />背单词</button>
+    <BackButton onClick={onBack} />
     <header className="vs-page-head vs-library-title">
       <h1>{scopeName(scope)} <small>{items.length} 词</small></h1>
       <div className="vs-actions">
-        <button className="vs-btn" onClick={onAdd}><Plus size={16} />添加词汇</button>
+        <button className={due || hasNew ? 'vs-btn' : 'vs-btn vs-primary'} onClick={onAdd}><Plus size={16} />添加词汇</button>
         <button className="vs-btn vs-primary" disabled={!due && !hasNew} onClick={onLearn}>{due ? '开始复习' : '学习新词'}</button>
       </div>
     </header>
     <section aria-label="词汇列表" className="vs-list-panel">
       <div className="vs-table-tools">
-        <label className="vs-search"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)}
+        <label className="vs-search"><Search size={17} strokeWidth={1.75} aria-hidden="true" /><input value={query} onChange={event => setQuery(event.target.value)}
           aria-label="搜索词汇" placeholder="搜索词汇" type="search" /></label>
         <div className="vs-table-find">
-          <select aria-label="记忆状态" value={filter} onChange={event => setFilter(event.target.value as WordStatus | 'all')}>
-            {filters.map(item => <option value={item} key={item}>{item === 'all' ? '全部状态' : STATUS_LABELS[item]}</option>)}
-          </select>
-          {items.length > 0 && <button className="vs-link" aria-pressed={bulk} onClick={() => {
+          <VocabularyStatusFilter value={filter} onChange={setFilter} />
+          {items.length > 0 && <button className="vs-btn" aria-pressed={bulk} onClick={() => {
             setBulk(!bulk);
             setSelection(new Set());
           }}>{bulk ? '结束批量分类' : '批量分类'}</button>}
@@ -112,8 +110,8 @@ export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBa
             ].filter(([, value]) => value);
             return <li key={word.id}>
               <div className="vs-word-row">
-                {bulk && <input type="checkbox" aria-label={'选中 ' + word.word} checked={selection.has(word.id)}
-                  onChange={event => select([word.id], event.target.checked)} />}
+                {bulk && <label className="vs-word-check"><input type="checkbox" aria-label={'选中 ' + word.word} checked={selection.has(word.id)}
+                  onChange={event => select([word.id], event.target.checked)} /></label>}
                 <button className="vs-word-toggle" aria-expanded={active} onClick={() => {
                   setEditing(undefined);
                   setExpanded(active ? undefined : word.id);

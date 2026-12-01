@@ -34,6 +34,10 @@
   --workspace-line: #dcd6cc;
   --workspace-hover: #eee9df;
   --workspace-accent: #ea5b25;
+  --skeuo-ivory-face: linear-gradient(180deg, #fdfcf9, #f2efe7);
+  --skeuo-ivory-hover: linear-gradient(180deg, #fff, #f5f2ea);
+  --skeuo-orange-face: linear-gradient(180deg, #f0642e, var(--workspace-accent));
+  --skeuo-orange-hover: linear-gradient(180deg, #f46d38, #ee602a);
   --workspace-gutter: clamp(1rem, 2.5vw, 3rem);
   --workspace-control: 2.125rem;
   --workspace-radius: 0.5rem;
@@ -868,7 +872,7 @@
 
 /* Physical Mechanical Keys (Unified 1:1 Injection-Molded Warm Ivory Surface) */
 .skeuo-btn-light {
-  background: linear-gradient(180deg, #FDFCF9 0%, #F2EFE7 100%);
+  background: var(--skeuo-ivory-face);
   border: 1px solid #C5C1B5;
   color: #262523;
   box-shadow:
@@ -878,7 +882,7 @@
 }
 
 .skeuo-btn-light:hover:not(:disabled) {
-  background: linear-gradient(180deg, #FFFFFF 0%, #F5F2EA 100%);
+  background: var(--skeuo-ivory-hover);
 }
 
 .skeuo-btn-light:active:not(:disabled) {
@@ -890,7 +894,7 @@
 
 .skeuo-btn-dark,
 .skeuo-btn-orange {
-  background: linear-gradient(180deg, #F0642E 0%, #EA5B25 100%);
+  background: var(--skeuo-orange-face);
   border: 1px solid #C84312;
   color: #FAF8F2;
   box-shadow:
@@ -902,7 +906,7 @@
 
 .skeuo-btn-dark:hover:not(:disabled),
 .skeuo-btn-orange:hover:not(:disabled) {
-  background: linear-gradient(180deg, #F46D38 0%, #EE602A 100%);
+  background: var(--skeuo-orange-hover);
 }
 
 .skeuo-btn-dark:active:not(:disabled),
