@@ -440,7 +440,7 @@ export const SelectionHighlightPopover: React.FC<
           apiKey: currentAiConfig.apiKey,
           endpoint: currentAiConfig.endpoint,
         });
-        ingestVocab(cardData);
+        ingestVocab({ ...cardData, word: cachedText });
         setVocabStatus('saved');
         window.setTimeout(() => {
           closePopover();
@@ -564,7 +564,7 @@ export const SelectionHighlightPopover: React.FC<
             onMouseDown={preventSelectionLossOnMouseDown}
             onClick={handleSaveVocab}
             className="inline-flex items-center gap-1 whitespace-nowrap font-sans text-xs font-medium text-[#5C5852] transition-colors hover:text-[#EA5B25] disabled:text-[#8C867E]"
-            title="调用 deepseek-v4-flash 补全释义并存入「写作积累」词盒"
+            title="补全选中文字的释义并存入未分类词汇"
           >
             {vocabStatus === 'loading' ? (
               <>

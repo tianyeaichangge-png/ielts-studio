@@ -2941,8 +2941,8 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                                           }`}
                                           title={
                                             isCollected
-                                              ? '已入库至「写作积累」词盒'
-                                              : '一键存入背单词「写作积累」词盒'
+                                              ? '已存入词库'
+                                              : '存入未分类词汇'
                                           }
                                         >
                                           {isCollected ? '✓ 已入库' : '+ 入库'}

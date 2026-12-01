@@ -298,7 +298,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
     }));
   };
 
-  // Generate a new question using a word from '待攻克' or '写作积累' [ ↻ 用生词出题 ]
+  // Generate a new question using a word from the shared vocabulary.
   const handleGenerateVocabQuestion = async () => {
     setErrorMsg(null);
     if (!aiConfig.apiKey.trim()) {
@@ -602,7 +602,7 @@ export const MicroPracticeView: React.FC<MicroPracticeViewProps> = ({
     );
   };
 
-  // Silent 1-click vocabulary ingestion into '写作积累' word-box (with both meaning & fullMeaning)
+  // Save the learner's chosen term to the shared vocabulary with both meanings.
   const handleIngestLexicon = (item: MicroPracticeLexiconItem) => {
     if (isWordInVocabBank(item.word)) return;
     onIngestVocab({

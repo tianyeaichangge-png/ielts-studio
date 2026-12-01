@@ -105,7 +105,7 @@ src/
 ├── components/
 │   ├── Navbar.tsx                  # 顶部品牌栏与左侧模块导航、设置入口
 │   ├── ApiKeyModal.tsx             # DeepSeek API 设置（V4-Flash / V4-Pro 切换器）
-│   ├── VocabularyModule.tsx        # 背单词：手账词表 + 3D 抽认卡
+│   ├── VocabularyModule.tsx        # 背单词：今日学习、词库和 FSRS 学习任务
 │   ├── WritingModule.tsx           # 写作：Task 1 / Task 2 题库、书写台、考官四模块报告
 │   ├── MicroPracticeView.tsx       # 写作 · 小练习（三阶批改 + 历史记录）
 │   ├── NotesModule.tsx             # 笔记手账（左目录 · 右信纸，阅读 / 编辑双模式）
@@ -118,9 +118,9 @@ src/
 
 ### 2.1 跨模块联动
 
-- 写作批改 → `[+ 入库]` → 背单词「写作积累」词盒（`vocabCategory: 'writing'`）。
+- 写作批改和小练习的主动存词进入统一词库，默认未分类。
 - 写作批改 / 小练习 / 划词气泡 → `+ 摘录` → 笔记「摘录复盘」（固定笔记 `REVIEW_NOTEBOOK_ID`，以 `sourceKeys` 去重）。
-- 划词气泡 `+ 存词` → `deepseek-v4-flash` 补全释义 → 「写作积累」。
+- 划词气泡的 `+ 存词` 保留用户选中的词句，可通过原有接口补全释义。分类由用户选择。
 
 ### 2.2 划词气泡事件规范（防闪退）
 
@@ -136,24 +136,15 @@ src/
 > [!IMPORTANT]
 > 以下为**代码中实际使用的 Key**，是唯一事实来源。不得重命名；如需迁移，必须编写一次性兼容迁移逻辑（参照 `App.tsx` 中对 `ielts_studio_writing_reports_v1` 的迁移）并保留旧数据读取能力。
 
-### 3.1 背单词 · `ielts_studio_vocab_deck_v1`
+### 3.1 背单词 · `ielts_studio_vocab_study_v3`
 
-> 规范别名：`ielts_studio_words`（文档称呼，代码 Key 不变）。
-
-`VocabularyCard[]`，6 个词盒视图：
-
-| 词盒 | 判定 |
-| --- | --- |
-| 全部待背 | `status !== 'mastered'` |
-| 待攻克 | `status` 为 `learning` / `vague` |
-| 写作积累 | `vocabCategory === 'writing'` |
-| Task 1 核心 | `vocabCategory === 'task1'` |
-| Task 2 学术 | `vocabCategory === 'task2'` |
-| 已掌握 | `status === 'mastered'` |
-
-关键字段：`word`、`phonetic`、`partOfSpeech`、**`meaning` / `chineseMeaning`（精简版，2~3 个核心义，≤ 20 字，无括号注释）**、**`fullMeaning`（按词性完整义项、熟词僻义与雅思搭配，点击展开）**、`synonyms` / `paraphrasing`、`exampleSentence`、`exampleTranslation`、`status`、`reviewCount`、`vocabCategory`、`fromWriting`、`isCustom`。
-
-- `originalError` 字段已全站废弃，读取旧数据时自动剔除。
+- `vocabulary` 保存词条内容与多选分类。听力、阅读、口语、数据图、地图、流程图、大作文为正式词库。全部词汇和未分类为筛选入口。
+- `cards` 按词条 ID 保存一张 FSRS 卡片。不同词库共用同一张卡，统一为英文及音标提示、主动回忆、揭晓答案、四档评分的流程。
+- `logs` 保存评分时间、FSRS 日志与评分前后的卡片快照。`settings` 保存学习偏好。`tasks` 保存各范围的新词和复习任务队列。评分和撤销涉及的数据通过同一次存储写入更新。
+- 新环境由用户录入词汇。点击学习后优先安排到期词汇，复习完成后可主动进入新词队列。「AI 入库」在用户确认后补全并保存录入的词汇，分类由用户选择。批量入库会跳过重复词，失败项可重试或手动保存。详细字段在词汇详情内编辑。稳定记忆以长期复习状态下稳定性至少 21 天为准，统计按本地日期计算。
+- 迁移保留原键 `ielts_studio_vocab_deck_v1`，写入新结构前将原文备份到 `ielts_studio_vocab_deck_v1_fsrs_backup`。旧标记和字段保留在词条的 `legacy` 中，分类可明确对应大作文时沿用，旧 Task 1 等宽泛分类可在未分类中手动调整。迁移不会生成评分历史。
+- 从多卡版本升级时保留原始键 `ielts_studio_vocab_study_v2`。每词优先保留有实际评分的认读卡，否则沿用最近评分的卡片。保留所有模式的原始评分和卡片标识；其余模式的评分仍计入学习活动。
+- 学习设置可导出包含新结构与旧版备份的 JSON。恢复旧版本时可使用对应的原始存储键。新版新增的词条和评分留在新版键与导出文件中。
 
 ### 3.2 小练习 · `ielts_studio_sentence_history`
 
