@@ -57,7 +57,7 @@ export function VocabularyDashboard({
       <h1>背单词</h1>
       <div className="vs-actions">
         <button ref={recordsButtonRef} className="vs-btn" onClick={openRecords}><ChartNoAxesColumnIncreasing size={16} />学习记录</button>
-        <button className="vs-btn" onClick={openEditor}><Plus size={16} />添加词汇</button>
+        <button className={due || hasNew ? 'vs-btn' : 'vs-btn vs-primary'} onClick={openEditor}><Plus size={16} />添加词汇</button>
         <button className="vs-icon-btn" onClick={openSettings} aria-label="学习设置" title="学习设置"><Settings2 size={17} /></button>
       </div>
     </header>

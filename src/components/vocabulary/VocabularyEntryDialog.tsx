@@ -161,7 +161,7 @@ export function VocabularyEntryDialog({ study, update, scope, aiConfig, close, s
         </div>}
         {error && <p className="vs-message" role="alert">{error}</p>}
         <div className="vs-entry-actions">
-          <button className="vs-link" type="button" disabled={!canSave || busy} onClick={() => void save(false)}>手动入库</button>
+          <button className="vs-btn" type="button" disabled={!canSave || busy} onClick={() => void save(false)}>手动入库</button>
           <button className="vs-btn vs-primary" type="submit" disabled={!canSave || busy}>
             {busy ? '入库中…' : fresh.length === 0 && mergeSelected ? '添加分类' : retry ? '重试 AI 入库' : 'AI 入库'}
           </button>

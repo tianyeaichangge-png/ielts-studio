@@ -1,9 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { dayStart, studyStats, windowDays } from '../../lib/vocabularyStudy';
 import type { VocabularyStudy } from '../../lib/vocabularyStudy';
-import { shortDate } from './VocabularyUI';
+import { BackButton, shortDate } from './VocabularyUI';
 
 const HEATMAP_WEEKS = 26;
 const calendarDate = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
@@ -29,7 +28,7 @@ export function VocabularyRecords({ study, now, onBack }: { study: VocabularyStu
   const forecastTicks = chartTicks(forecast.map(day => day.count));
 
   return <>
-    <button className="vs-back" onClick={onBack}><ArrowLeft size={17} />背单词</button>
+    <BackButton onClick={onBack} />
     <header className="vs-page-head">
       <h1 ref={heading} tabIndex={-1}>学习记录</h1>
     </header>
