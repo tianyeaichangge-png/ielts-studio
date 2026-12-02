@@ -307,6 +307,12 @@
   min-height: 3.5rem;
 }
 
+.writing-history-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 0.375rem;
+}
+
 .pane-footer {
   border-top: 1px solid var(--workspace-line);
   border-bottom: 0;
@@ -381,6 +387,10 @@
   --workspace-side: var(--workspace-paper);
   --workspace-bar: var(--workspace-paper);
   background-color: var(--workspace-paper);
+}
+
+.writing-report {
+  --workspace-side: var(--workspace-paper);
 }
 
 .writing-prompt-label {
