@@ -63,13 +63,8 @@ export function VocabularyModule({ study, update, error, aiConfig }: {
   async function openStudy(mode: StudyMode) {
     setActionError('');
     try {
-      let key = taskKey(scope, mode);
-      const next = await update(current => {
-        const time = Date.now();
-        const priority = dueCards(current, scope, time).length ? 'review' : mode;
-        key = taskKey(scope, priority);
-        return startTask(current, scope, priority, time);
-      });
+      const key = taskKey(scope, mode);
+      const next = await update(current => startTask(current, scope, mode, Date.now()));
       const task = next.tasks[key];
       if (task && nextCard(next, task, Date.now())) {
         setMessage('');
@@ -78,19 +73,19 @@ export function VocabularyModule({ study, update, error, aiConfig }: {
     } catch (reason) { setActionError((reason as Error).message); }
   }
 
-  const due = dueCards(loaded, scope, now).length;
-  const hasNew = newCandidates(loaded, scope).length > 0;
+  const dueIds = dueCards(loaded, scope, now);
+  const newWords = newCandidates(loaded, scope);
   const home = () => setView({ type: 'home' });
   const close = () => setDialog(undefined);
   const openAdd = () => setDialog({ type: 'entry', scope });
   return <div className="vocab-studio">
     {actionError && <p className="vs-message" role="alert">{actionError}</p>}
     {view.type === 'library' ? <VocabularyLibrary key={view.scope} scope={view.scope} study={loaded} update={update} now={now}
-      due={due} hasNew={hasNew} onBack={home} onLearn={() => void openStudy('new')} onAdd={openAdd} />
+      due={dueIds.length} hasNew={newWords.length > 0} onBack={home} onStudy={openStudy} onAdd={openAdd} />
       : view.type === 'records' ? <VocabularyRecords study={loaded} now={now} onBack={home} />
       : view.type === 'session' && activeTask ? <VocabularySession key={activeTask.id} study={loaded} task={activeTask} update={update}
         now={now} exit={() => setView(view.back)} home={home} continueReview={() => void openStudy('review')} startNew={() => void openStudy('new')} />
-        : <VocabularyDashboard study={loaded} now={now} due={due} hasNew={hasNew} openLibrary={target => {
+        : <VocabularyDashboard study={loaded} now={now} dueIds={dueIds} newWords={newWords} openLibrary={target => {
           setMessage('');
           setView({ type: 'library', scope: target });
         }}
@@ -98,7 +93,7 @@ export function VocabularyModule({ study, update, error, aiConfig }: {
             setMessage('');
             setView({ type: 'records' });
           }}
-          openEditor={openAdd} openSettings={() => setDialog({ type: 'settings' })} onLearn={() => void openStudy('new')} />}
+          openEditor={openAdd} openSettings={() => setDialog({ type: 'settings' })} onStudy={openStudy} />}
     {dialog?.type === 'entry' && <VocabularyEntryDialog study={loaded} scope={dialog.scope} update={update} aiConfig={aiConfig}
       close={close} saved={text => { setMessage(text); close(); }} />}
     {dialog?.type === 'settings' && <VocabularySettings study={loaded} update={update} close={close} />}

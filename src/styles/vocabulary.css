@@ -29,7 +29,7 @@
 .vocab-studio :is(button, input, textarea):disabled { cursor: default; opacity: .6; }
 .vocab-studio h1, .vocab-studio h2, .vocab-studio h3 { margin: 0; }
 .vs-page-head, .vs-section-line, .vs-actions, .vs-table-tools, .vs-table-find,
-.vs-today-progress > div:first-child, .vs-dialog > header, .vs-dialog-footer, .vs-session-footer,
+.vs-study-progress > div:first-child, .vs-dialog > header, .vs-dialog-footer, .vs-session-footer,
 .vs-word-meta {
   display: flex; align-items: center; justify-content: space-between; gap: .65rem;
 }
@@ -60,7 +60,7 @@
   font-size: .8125rem; font-weight: 560; white-space: nowrap;
 }
 .vs-icon-btn { width: 2.375rem; padding: 0; color: var(--vs-muted); }
-.vs-primary:enabled {
+.vs-primary:enabled, .vs-review-key:disabled {
   --vs-key-face: var(--skeuo-orange-face);
   --vs-key-hover: var(--skeuo-orange-hover);
   border-color: #c84312; color: white; font-weight: 650;
@@ -75,25 +75,31 @@
 }
 .vs-back { width: fit-content; margin-bottom: .75rem; padding-inline: .85rem; font-size: .9375rem; font-weight: 520; }
 
-.vs-today {
-  display: grid; grid-template-columns: minmax(7rem, auto) minmax(3rem, 1fr) auto; align-items: center; gap: 1.4rem;
-  min-height: 5.2rem; border: 1px solid var(--vs-soft-line); border-radius: .75rem;
-  padding: .72rem 1.15rem; background: #f7f3ec; box-shadow: var(--vs-shadow);
+.vs-study-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.vs-study-card {
+  display: grid; grid-template-rows: auto auto 1fr minmax(2.5rem, auto); gap: .55rem; min-width: 0;
+  padding: .85rem 1rem; border: 1px solid var(--vs-soft-line); border-radius: var(--vs-radius);
+  background: var(--module-nav-selected-highlight) var(--workspace-bar);
+  box-shadow: 0 1px 3px rgb(57 43 29 / 8%);
 }
-.vs-today-count { display: flex; align-items: baseline; gap: .55rem; color: var(--vs-muted); font-size: .79rem; }
-.vs-today-count b, .vs-today-progress b, .vs-library-tile small, .vs-session-head > b {
+.vs-study-card h2 { font-size: .94rem; font-weight: 690; line-height: 1.35; }
+.vs-study-count { display: flex; flex-wrap: wrap; align-items: baseline; gap: .12rem .45rem; color: var(--vs-muted); font-size: .75rem; }
+.vs-study-count b, .vs-study-progress b, .vs-library-tile small, .vs-session-head > b {
   font-family: 'JetBrains Mono', Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--vs-ink);
 }
-.vs-today-count b { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 690; letter-spacing: -.09em; line-height: 1; }
-.vs-today-count span { white-space: nowrap; }
-.vs-learn-key {
-  grid-column: 3; min-width: 7.25rem; min-height: 2.625rem;
-  gap: .65rem; font-size: .875rem;
+.vs-study-count b { font-size: clamp(1.5rem, 4.5vw, 2.125rem); font-weight: 690; letter-spacing: -.05em; line-height: 1; }
+.vs-study-progress > div:first-child { color: var(--vs-muted); font-size: .73rem; margin-bottom: .28rem; }
+.vs-study-card .vs-progress { height: .42rem; background: #e8dfd3; box-shadow: inset 0 1px 3px rgb(67 43 22 / 18%), 0 1px rgb(255 255 255 / 70%); }
+.vs-study-card .vs-progress span { box-shadow: inset 0 1px rgb(255 255 255 / 25%); }
+.vs-study-card > .skeuo-btn-orange {
+  place-self: end;
+  width: min(100%, 6rem);
+  min-height: var(--workspace-control);
+  padding: .375rem .5rem;
+  border-radius: var(--workspace-radius);
+  white-space: nowrap;
 }
-.vs-today-progress { width: min(100%, 22rem); justify-self: center; }
-.vs-today-progress > div:first-child { color: var(--vs-muted); font-size: .73rem; margin-bottom: .3rem; }
-.vs-today .vs-progress { height: .42rem; background: #e8dfd3; box-shadow: inset 0 1px 3px rgb(67 43 22 / 18%), 0 1px rgb(255 255 255 / 70%); }
-.vs-today .vs-progress span { background: #eb622b; box-shadow: inset 0 1px rgb(255 255 255 / 25%); }
+.vs-study-card > .skeuo-btn-orange:disabled { filter: grayscale(1); }
 .vs-progress { height: .31rem; overflow: hidden; border-radius: 8rem; background: #e7dfd4; box-shadow: inset 0 1px 2px rgb(53 45 31 / 7%); }
 .vs-progress span { display: block; height: 100%; border-radius: inherit; background: var(--vs-accent); transition: width 280ms ease; }
 
@@ -405,10 +411,9 @@
   .vs-dashboard-head { flex-wrap: wrap; row-gap: .55rem; }
   .vs-dashboard-head .vs-actions { margin-left: auto; }
   .vs-library-title { align-items: flex-start; flex-wrap: wrap; }
-  .vs-today { grid-template-columns: minmax(0, 1fr) auto; gap: .5rem .45rem; padding: .65rem .73rem; min-height: 4.4rem; }
-  .vs-learn-key { grid-column: 2; grid-row: 1; min-width: 6.5rem; min-height: 2.5rem; }
-  .vs-today-count { gap: .35rem; font-size: .73rem; }
-  .vs-today-progress { grid-column: 1 / -1; width: 100%; }
+  .vs-study-grid { gap: .5rem; }
+  .vs-study-card { gap: .45rem; padding: .65rem .55rem; }
+  .vs-study-count { column-gap: .3rem; font-size: .7rem; }
   .vs-library-section { --vs-library-gap: .33rem; }
   .vs-record { padding: .62rem .53rem; }
   .vs-heat-grid { grid-template-columns: .77rem repeat(26, minmax(0, 1fr)); font-size: .6rem; }
