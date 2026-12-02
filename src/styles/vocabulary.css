@@ -186,15 +186,20 @@
 
 .vs-library-title h1 small { margin-left: .38rem; font-size: .73rem; font-weight: 520; color: var(--vs-muted); letter-spacing: normal; white-space: nowrap; }
 .vs-table-tools { flex-wrap: wrap; margin-bottom: .65rem; }
-.vs-search, .vocab-studio :where(input:not([type="checkbox"], [type="search"]), textarea) {
+.vocab-studio :where(input:not([type="checkbox"], [type="search"], .workspace-search), textarea:not(.workspace-search)) {
   min-width: 0; padding: .5rem .7rem; border: 1px solid var(--skeuo-ivory-border); border-radius: var(--vs-radius);
   background: var(--skeuo-ivory-face); color: var(--vs-ink); font-size: .8125rem;
   box-shadow: var(--skeuo-ivory-pressed-shadow);
   transition: border-color 140ms ease;
 }
-.vs-search:focus-within, .vocab-studio :where(input:not([type="checkbox"], [type="search"]), textarea):focus {
+.vocab-studio :where(input:not([type="checkbox"], [type="search"], .workspace-search), textarea:not(.workspace-search)):focus {
   border-color: var(--vs-focus);
   outline: 2px solid rgb(234 91 37 / 17%);
+}
+.vs-search, .vs-entry-input {
+  min-width: 0; color: var(--vs-ink); font-size: .8125rem;
+  box-shadow: inset 0 1px 3px rgb(57 43 29 / 12%);
+  transition: border-color 140ms ease;
 }
 .vs-search {
   flex: 1 1 9.5rem; max-width: 21rem; min-height: 2.625rem;
@@ -317,7 +322,8 @@
   background-color: var(--workspace-side); box-shadow: var(--module-nav-pressed-shadow);
 }
 .vs-entry-field { display: grid; gap: .23rem; }
-.vs-entry-input { display: block; width: 100%; min-height: 2.5rem; line-height: 1.45; }
+.vs-entry-input { display: block; width: 100%; min-height: 2.5rem; padding: .5rem .7rem; line-height: 1.45; }
+.vocab-studio :is(input, textarea):where(.vs-entry-input):focus-visible { outline: none; }
 .vs-entry-input::placeholder { color: var(--vs-muted); }
 .vs-entry-input:is(textarea) { max-height: 42dvh; resize: vertical; }
 .vs-entry-feedback { text-align: right; color: var(--vs-muted); font-size: .7rem; }
