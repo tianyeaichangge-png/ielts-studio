@@ -76,6 +76,9 @@ interface WritingModuleProps {
 
 type ViewMode = 'draft' | 'history';
 
+const HISTORY_ACTION_CLASS =
+  'skeuo-btn-light inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium hover:text-[var(--workspace-accent)]';
+
 const TASK1_CATALOG_FILTERS = [
   { key: 'all', label: '全部' },
   { key: '折线图', label: '折线图' },
@@ -159,6 +162,51 @@ function findMatchingSentenceInEssay(
     if (matched) return matched;
   }
   return sentences[0];
+}
+
+function ReportScoreSummary({
+  report,
+  showDiagnosticTitle = false,
+}: {
+  report: WritingEvaluationReport;
+  showDiagnosticTitle?: boolean;
+}) {
+  const scores = [
+    {
+      label: report.firstCriterionLabel || (report.taskType === 'task1' ? 'TA' : 'TR'),
+      value: report.dimensions?.taOrTr?.score ?? report.trTa.band,
+    },
+    { label: 'CC', value: report.dimensions?.cc?.score ?? report.cc.band },
+    { label: 'LR', value: report.dimensions?.lr?.score ?? report.lr.band },
+    { label: 'GRA', value: report.dimensions?.gra?.score ?? report.gra.band },
+  ];
+
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 font-mono text-[var(--workspace-ink)]">
+      <div>
+        {showDiagnosticTitle && (
+          <div className="text-[10px] tracking-[0.2em] text-[var(--workspace-muted)]">
+            IELTS OFFICIAL DIAGNOSTIC SHEET
+          </div>
+        )}
+        <div className={`font-bold tracking-tight ${showDiagnosticTitle ? 'mt-1 text-3xl' : 'text-2xl'}`}>
+          BAND {report.overallBand.toFixed(1)}
+        </div>
+      </div>
+
+      <dl className="flex flex-wrap items-center">
+        {scores.map(({ label, value }) => (
+          <div
+            key={label}
+            className="border-l border-[var(--workspace-line)] px-2 text-right first:border-l-0 first:pl-0 last:pr-0 sm:px-4"
+          >
+            <dt className="text-[10px] text-[var(--workspace-muted)]">{label}</dt>
+            <dd className="text-sm font-semibold">{value.toFixed(1)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
 }
 
 export const WritingModule: React.FC<WritingModuleProps> = ({
@@ -1379,10 +1427,9 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
     }
   };
 
-  const handleReturnToDraft = () => {
+  const handleReturnFromHistory = () => {
     setViewMode('draft');
-    setIsHistoryDrawerOpen(false);
-    setErrorMsg(null);
+    handleEnterHistoryMode();
   };
 
   // Vocabulary Ingestion from LR Paraphrasing Upgrade Item
@@ -1609,10 +1656,21 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
 
   const isFinalFiveMinutes = secondsLeft > 0 && secondsLeft <= 300;
   const showTopTaskSwitcher =
-    isMicroPracticeMode || isHistoryMode || currentStep === 'catalog';
+    !isHistoryMode && (isMicroPracticeMode || currentStep === 'catalog');
+  const isWritingSession = !isHistoryMode && !showTopTaskSwitcher;
+  const reportDate = activeRightReport && new Date(activeRightReport.createdAt).toLocaleString(
+    'zh-CN',
+    {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }
+  );
 
   return (
-    <div className="workspace-module" data-writing-session={!showTopTaskSwitcher || undefined}>
+    <div className="workspace-module" data-writing-session={isWritingSession || undefined}>
       {showTopTaskSwitcher && (
         <nav aria-label="写作导航" className="workspace-toolbar workspace-toolbar--inset module-nav select-none">
           <button
@@ -2232,16 +2290,6 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
               {errorMsg && (
                 <p role="alert" className="w-full text-xs text-[#A93812]">{errorMsg}</p>
               )}
-              <button
-                type="button"
-                onClick={handleEnterHistoryMode}
-                className="skeuo-btn-light px-3.5 font-sans text-xs font-medium"
-              >
-                历史批改
-                {activeTaskReports.length > 0 && (
-                  <span className="ml-1 font-mono">({activeTaskReports.length})</span>
-                )}
-              </button>
 
               <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                 {timedCompletedWords !== null ? (
@@ -2414,13 +2462,21 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
             >
               {/* History Mode Top Bar OR Draft Graded Top Bar */}
               {isHistoryMode ? (
-                <div className="pane-toolbar">
-                  <div className="flex items-center gap-2 font-mono text-xs text-[#262523]">
-                    <span className="hidden sm:inline-block font-mono text-[11px] font-semibold tracking-wider text-[#7A7873]">
-                      {activeTaskType === 'task1'
-                        ? 'TASK 1 · 小作文历史档案'
-                        : 'TASK 2 · 大作文历史档案'}
-                    </span>
+                <div className="pane-toolbar writing-history-toolbar">
+                  <button
+                    type="button"
+                    onClick={handleReturnFromHistory}
+                    className={`${HISTORY_ACTION_CLASS} justify-self-start`}
+                    title="返回历史批改列表"
+                  >
+                    <ArrowLeft aria-hidden="true" className="size-3.5 max-[380px]:hidden" />
+                    <span>返回</span>
+                  </button>
+                  <div
+                    className="flex items-center justify-center gap-1 whitespace-nowrap font-mono text-[var(--workspace-ink)] sm:gap-2"
+                    role="group"
+                    aria-label="历史报告翻页"
+                  >
                     <button
                       type="button"
                       disabled={
@@ -2436,17 +2492,12 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsHistoryDrawerOpen(true)}
-                      className="skeuo-btn-light rounded-md px-2 py-0.5 text-[11px] font-semibold"
-                      title="展开历史档案目录"
-                    >
+                    <span className="text-[11px] font-semibold" aria-live="polite">
                       {String(
                         activeTaskReports.length - safeHistoryIndex
                       ).padStart(2, '0')}{' '}
                       / {String(activeTaskReports.length).padStart(2, '0')} 篇
-                    </button>
+                    </span>
                     <button
                       type="button"
                       disabled={safeHistoryIndex <= 0}
@@ -2460,31 +2511,20 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleDeleteHistoryRecord(
-                          activeRightReport.id,
-                          activeRightReport.taskType
-                        )
-                      }
-                      className="skeuo-btn-light inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#7A7873] hover:text-[#EA5B25]"
-                      title="删除当前这条历史批改记录"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>删除</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleReturnToDraft}
-                      className="skeuo-btn-dark inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-medium"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5 text-[#EA5B25]" />
-                      <span>返回当前写作草稿</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleDeleteHistoryRecord(
+                        activeRightReport.id,
+                        activeRightReport.taskType
+                      )
+                    }
+                    className={`${HISTORY_ACTION_CLASS} justify-self-end`}
+                    title="删除当前这条历史批改记录"
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5 max-[380px]:hidden" />
+                    <span>删除</span>
+                  </button>
                 </div>
               ) : (
                 <div className="pane-toolbar">
@@ -2525,77 +2565,11 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                 </div>
               )}
 
-              {/* Top Printed Mechanical Score Header */}
-              <div className="pane-toolbar">
-                <div className="flex w-full flex-wrap items-baseline justify-between gap-4">
-                  <div>
-                    <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#7A7873]">
-                      IELTS OFFICIAL DIAGNOSTIC SHEET
-                    </div>
-                    <div
-                      style={{
-                        fontVariantNumeric: 'lining-nums tabular-nums',
-                      }}
-                      className="mt-1 font-mono text-3xl font-bold tracking-tight text-[#262523]"
-                    >
-                      BAND {activeRightReport.overallBand.toFixed(1)}
-                    </div>
-                  </div>
-
-                  {/* 4 Sub-scores Mechanical Stamp */}
-                  <div
-                    style={{
-                      fontVariantNumeric: 'lining-nums tabular-nums',
-                    }}
-                    className="flex flex-wrap items-center gap-2 font-mono sm:gap-4"
-                  >
-                    <div className="text-right">
-                      <div className="text-[10px] text-[#7A7873]">
-                        {activeRightReport.firstCriterionLabel ||
-                          (activeRightReport.taskType === 'task1'
-                            ? 'TA'
-                            : 'TR')}
-                      </div>
-                      <div className="text-sm font-semibold text-[#262523]">
-                        {(
-                          activeRightReport.dimensions?.taOrTr?.score ??
-                          activeRightReport.trTa.band
-                        ).toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="h-6 w-[1px] bg-[#DCD8CE]" />
-                    <div className="text-right">
-                      <div className="text-[10px] text-[#7A7873]">CC</div>
-                      <div className="text-sm font-semibold text-[#262523]">
-                        {(
-                          activeRightReport.dimensions?.cc?.score ??
-                          activeRightReport.cc.band
-                        ).toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="h-6 w-[1px] bg-[#DCD8CE]" />
-                    <div className="text-right">
-                      <div className="text-[10px] text-[#7A7873]">LR</div>
-                      <div className="text-sm font-semibold text-[#262523]">
-                        {(
-                          activeRightReport.dimensions?.lr?.score ??
-                          activeRightReport.lr.band
-                        ).toFixed(1)}
-                      </div>
-                    </div>
-                    <div className="h-6 w-[1px] bg-[#DCD8CE]" />
-                    <div className="text-right">
-                      <div className="text-[10px] text-[#7A7873]">GRA</div>
-                      <div className="text-sm font-semibold text-[#262523]">
-                        {(
-                          activeRightReport.dimensions?.gra?.score ??
-                          activeRightReport.gra.band
-                        ).toFixed(1)}
-                      </div>
-                    </div>
-                  </div>
+              {!isHistoryMode && (
+                <div className="pane-toolbar">
+                  <ReportScoreSummary report={activeRightReport} showDiagnosticTitle />
                 </div>
-              </div>
+              )}
 
               {/* Four-Module Examiner Report Body on Cream Paper */}
               <div
@@ -2628,6 +2602,11 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                     模块一：一、 雅思官方四维评分诊断 (Band Descriptors)
                    ============================================================ */}
                 <section className="pb-6">
+                  {isHistoryMode && (
+                    <div className="mb-4">
+                      <ReportScoreSummary report={activeRightReport} />
+                    </div>
+                  )}
                   <h3 className="font-sans text-[13px] font-bold tracking-[0.06em] text-[#262523]">
                     一、 雅思官方四维评分诊断
                   </h3>
@@ -2716,7 +2695,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                         key={dim.code}
                         className="rounded-xl border border-[#E6E1D8] bg-[#FAF8F3] p-3.5"
                       >
-                        <div className="flex items-center justify-between border-b border-[#ECE8DF] pb-2">
+                        <div className="flex items-center justify-between gap-2 border-b border-[#ECE8DF] pb-2">
                           <span className="font-mono text-[11px] font-semibold tracking-wider text-[#595650]">
                             {dim.code} · {dim.name}
                           </span>
@@ -2724,7 +2703,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                             style={{
                               fontVariantNumeric: 'lining-nums tabular-nums',
                             }}
-                            className="font-mono text-xs font-bold text-[#EA5B25]"
+                            className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-[#EA5B25]"
                           >
                             {dim.score.toFixed(1)}
                           </span>
@@ -3349,34 +3328,22 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                         </ul>
                       </div>
                     )}
+                  {isHistoryMode && (
+                    <time
+                      dateTime={activeRightReport.createdAt}
+                      className="mt-5 block font-mono text-[11px] text-[var(--workspace-muted)]"
+                    >
+                      {reportDate}
+                    </time>
+                  )}
                 </section>
               </div>
 
-              {/* Bottom Footer of Right Score Sheet */}
-              <div className="flex items-center justify-between border-t border-[#ECE9E0] bg-[#F6F3EB]/60 px-8 py-3.5 text-[11px] font-mono text-[#7A7873]">
-                <span>
-                  {new Date(activeRightReport.createdAt).toLocaleString(
-                    'zh-CN',
-                    {
-                      year: 'numeric',
-                      month: '2-digit',
-                      day: '2-digit',
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }
-                  )}
-                </span>
-
-                {activeTaskReports.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleEnterHistoryMode}
-                    className="skeuo-btn-light rounded-lg px-3 py-1 font-mono text-[11px] text-[#7A7873] hover:text-[#262523]"
-                  >
-                    历史批改 ({activeTaskReports.length})
-                  </button>
-                )}
-              </div>
+              {!isHistoryMode && (
+                <div className="flex items-center border-t border-[#ECE9E0] bg-[#F6F3EB]/60 px-8 py-3.5 text-[11px] font-mono text-[#7A7873]">
+                  <time dateTime={activeRightReport.createdAt}>{reportDate}</time>
+                </div>
+              )}
             </div>
         </section>
       )}
@@ -3405,6 +3372,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHistoryDrawerOpen(false)}
+                  autoFocus
                   className="skeuo-switch-thumb inline-flex h-7 items-center gap-1 rounded-lg px-3 text-xs font-semibold leading-none text-[#262523] transition-all hover:brightness-[1.01] active:translate-y-[1px]"
                 >
                   <span className="leading-none">← 返回</span>
@@ -3436,8 +3404,6 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                   const itemImage = resolveTask1ChartImage(
                     item.image || item.chartImageDataUrl
                   );
-                  const isCurrentlySelected =
-                    isHistoryMode && activeHistoryReport?.id === item.id;
 
                   return (
                     <div
@@ -3451,11 +3417,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                         }
                       }}
                       onClick={() => handleSelectHistoryRecord(idx)}
-                      className={`group relative cursor-pointer rounded-xl border p-4 transition-all ${
-                        isCurrentlySelected
-                          ? 'border-[#EA5B25]/60 bg-[#FAF6EE] shadow-[0_3px_10px_rgba(38,37,35,0.04),inset_0_1px_0_rgba(255,255,255,0.9)]'
-                          : 'border-[#E4E0D6] bg-[#FAF8F3] hover:border-[#C8C3B5] hover:bg-[#FCFBF7] hover:shadow-[0_3px_10px_rgba(38,37,35,0.04),inset_0_1px_0_rgba(255,255,255,0.9)]'
-                      }`}
+                      className="group relative cursor-pointer rounded-xl border border-[#E4E0D6] bg-[#FAF8F3] p-4 transition-all hover:border-[#C8C3B5] hover:bg-[#FCFBF7] hover:shadow-[0_3px_10px_rgba(38,37,35,0.04),inset_0_1px_0_rgba(255,255,255,0.9)]"
                     >
                       <div className="flex items-center justify-between gap-2">
                         {/* Vintage Printed Score: 6px Braun Orange Dot + Mono Lining-Nums Bold BAND X.X */}
