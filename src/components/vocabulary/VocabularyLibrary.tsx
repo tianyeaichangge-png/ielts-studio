@@ -77,7 +77,7 @@ export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBa
     </header>
     <section aria-label="词汇列表" className="vs-list-panel">
       <div className="vs-table-tools">
-        <label className="vs-search"><Search size={17} strokeWidth={1.75} aria-hidden="true" /><input value={query} onChange={event => setQuery(event.target.value)}
+        <label className="workspace-search vs-search"><Search size={17} strokeWidth={1.75} aria-hidden="true" /><input value={query} onChange={event => setQuery(event.target.value)}
           aria-label="搜索词汇" placeholder="搜索词汇" type="search" /></label>
         <div className="vs-table-find">
           <VocabularyStatusFilter value={filter} onChange={setFilter} />

@@ -141,9 +141,9 @@ export function VocabularyEntryDialog({ study, update, scope, aiConfig, close, s
       </div>
       <div className="vs-entry-field">
         {mode === 'single'
-          ? <input className="vs-entry-input" type="text" autoFocus spellCheck={false} autoComplete="off" aria-label="单词或短语"
+          ? <input className="workspace-search vs-entry-input" type="text" autoFocus spellCheck={false} autoComplete="off" aria-label="单词或短语"
             placeholder="输入单词或短语" value={drafts.single} readOnly={busy} onChange={event => changeInput(event.target.value)} />
-          : <textarea className="vs-entry-input" autoFocus rows={4} spellCheck={false} aria-label="批量录入词汇"
+          : <textarea className="workspace-search vs-entry-input" autoFocus rows={4} spellCheck={false} aria-label="批量录入词汇"
             placeholder="每行一个单词或短语" value={drafts.bulk} readOnly={busy} onChange={event => changeInput(event.target.value)} />}
         {feedback && <p className="vs-entry-feedback" role="status">{feedback}</p>}
       </div>
