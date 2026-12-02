@@ -18,7 +18,7 @@ const {
 } = load('src/lib/vocabularyStorage.ts');
 const {
   DEFAULT_SETTINGS, EMPTY_FIELDS, addWords, canUndoRating, cardKey, changeCategories, dayStart, dueCards, emptyStudy,
-  newCandidates, nextCard, pendingStep, saveRating, scheduler, startTask, studyStats, summarize, taskKey, undoRating,
+  newCandidates, nextCard, pendingStep, saveRating, scheduler, startTask, studyStats, summarize, taskKey, taskLogs, undoRating,
 } = core;
 
 const now = new Date(2026, 11, 1, 10).getTime();
@@ -215,7 +215,7 @@ test('short steps wait until due, persist across reload, and do not inflate prog
   assert.deepEqual(studyStats(study, secondDue).activity.get(dayStart(secondDue)), { newWords: 1, reviews: 1 });
 });
 
-test('one-click learning prioritizes due cards, while a word shared by shelves has one schedule', () => {
+test('choosing new words on another shelf honors the mode and shares the same FSRS schedule', () => {
   let study = addWords(emptyStudy(), [word('allocate'), word('estimate')], ['reading', 'listening'], false).study;
   const [first, second] = study.vocabulary;
   study = startTask(study, 'reading', 'new', now);
@@ -223,12 +223,87 @@ test('one-click learning prioritizes due cards, while a word shared by shelves h
   const due = study.cards[cardKey(first.id)].fsrs.due;
   assert.deepEqual(newCandidates(study, 'listening').map(item => item.id), [second.id]);
   study = startTask(study, 'listening', 'new', due);
+  assert.deepEqual(study.tasks['listening|new'].queue, [cardKey(second.id)]);
+  assert.equal(study.tasks['listening|review'], undefined);
+  study = startTask(study, 'listening', 'review', due);
   assert.deepEqual(study.tasks['listening|review'].queue, [cardKey(first.id)]);
   assert.deepEqual(dueCards(study, 'all', due), [cardKey(first.id)]);
   study = learn(study, 'review', 'listening', due, Rating.Easy);
-  study = startTask(study, 'listening', 'new', due);
-  assert.deepEqual(study.tasks['listening|new'].queue, [cardKey(second.id)]);
+  assert.equal(nextCard(study, study.tasks['reading|new'], due), cardKey(second.id));
   assert.equal(Object.keys(study.cards).length, 2);
+});
+
+test('new and review tasks resume independently after reload and only review cards at their FSRS due time', () => {
+  const sp = storage();
+  const write = update => writeStudy(sp, update);
+  const open = (mode, time) => write(current => startTask(current, 'all', mode, time));
+  const rate = (mode, time, grade) => write(current => learn(current, mode, 'all', time, grade));
+  const words = ['allocate', 'estimate', 'retain', 'indicate', 'sustain'].map(name => word(name));
+  write(current => addWords(current, words, [], false).study);
+  const initial = open('new', now);
+  const newTask = initial.tasks['all|new'];
+  const [first, second, later, fourth, fifth] = newTask.queue;
+  rate('new', now, Rating.Again);
+  rate('new', now, Rating.Again);
+  const learned = rate('new', now, Rating.Easy);
+  const due = learned.cards[first].fsrs.due;
+  assert.ok(learned.cards[later].fsrs.due > due);
+  assert.deepEqual(dueCards(readStudy(sp), 'all', due - 1), []);
+  assert.equal(open('review', due - 1).tasks['all|review'], undefined);
+  assert.deepEqual(open('new', due).cards, learned.cards);
+  const reviewing = open('review', due);
+  const reviewTask = reviewing.tasks['all|review'];
+  assert.deepEqual(reviewTask.queue, [first, second]);
+  rate('review', due, Rating.Easy);
+
+  const resumed = open('new', due);
+  assert.equal(resumed.tasks['all|new'].id, newTask.id);
+  assert.equal(nextCard(resumed, resumed.tasks['all|new'], due), fourth);
+  assert.equal(taskLogs(resumed, newTask).length, 3);
+  const afterNew = rate('new', due, Rating.Good);
+  assert.deepEqual(afterNew.tasks['all|review'], resumed.tasks['all|review']);
+
+  const backToReview = open('review', due);
+  assert.equal(backToReview.tasks['all|review'].id, reviewTask.id);
+  assert.equal(nextCard(backToReview, reviewTask, due), second);
+  assert.equal(taskLogs(backToReview, reviewTask).length, 1);
+  rate('review', due, Rating.Easy);
+  const final = readStudy(sp);
+  assert.equal(nextCard(final, final.tasks['all|new'], due), fifth);
+  assert.equal(taskLogs(final, newTask).length, 4);
+  assert.deepEqual(dueCards(final, 'all', due), []);
+  assert.deepEqual(final.cards[later], learned.cards[later]);
+  assert.equal(final.cards[first].fsrs.reps, 2);
+  assert.equal(final.vocabulary.length, words.length);
+  assert.equal(Object.keys(final.cards).length, words.length);
+
+  const nextInterval = final.cards[first].fsrs.due;
+  const nextReview = open('review', nextInterval);
+  assert.notEqual(nextReview.tasks['all|review'].id, reviewTask.id);
+  assert.equal(taskLogs(nextReview, nextReview.tasks['all|review']).length, 0);
+  assert.deepEqual(nextReview.tasks['all|review'].queue, dueCards(final, 'all', nextInterval));
+});
+
+test('resuming a partial review includes newly due words once and retains its progress', () => {
+  let study = addWords(emptyStudy(), ['earlier', 'pending', 'later'].map(name => word(name)), [], false).study;
+  study = startTask(study, 'all', 'new', now);
+  const newTask = study.tasks['all|new'];
+  const [first, second, third] = newTask.queue;
+  for (const grade of [Rating.Again, Rating.Again, Rating.Good]) study = learn(study, 'new', 'all', now, grade);
+  const later = study.cards[third].fsrs.due;
+  const firstDue = study.cards[first].fsrs.due;
+  assert.ok(later > firstDue);
+  study = startTask(study, 'all', 'review', firstDue);
+  const review = study.tasks['all|review'];
+  assert.deepEqual(review.queue, [first, second]);
+  study = learn(study, 'review', 'all', firstDue, Rating.Easy);
+  const cards = study.cards;
+  study = startTask(study, 'all', 'review', later);
+  assert.equal(study.tasks['all|review'].id, review.id);
+  assert.deepEqual(study.tasks['all|review'].queue, [first, second, third]);
+  assert.equal(taskLogs(study, review).length, 1);
+  assert.equal(study.cards, cards);
+  assert.equal(startTask(study, 'all', 'review', later), study);
 });
 
 test('multi-card migration preserves the recognition schedule, fallback schedule, all reviews and original data', () => {

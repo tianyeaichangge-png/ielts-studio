@@ -1,21 +1,45 @@
 import { useState } from 'react';
 import type { CSSProperties, Ref } from 'react';
-import { ArrowRight, ChartNoAxesColumnIncreasing, ChevronDown, Inbox, LibraryBig, PenLine, Plus, Settings2 } from 'lucide-react';
-import { LIBRARIES, nextCard, pendingStep, scopeName, studyStats, taskKey } from '../../lib/vocabularyStudy';
-import type { Scope, VocabularyStudy } from '../../lib/vocabularyStudy';
+import { ChartNoAxesColumnIncreasing, ChevronDown, Inbox, LibraryBig, PenLine, Plus, Settings2 } from 'lucide-react';
+import { LIBRARIES, cardKey, scopeName, studyStats, taskKey, taskLogs } from '../../lib/vocabularyStudy';
+import type { Scope, StudyMode, Vocabulary, VocabularyStudy } from '../../lib/vocabularyStudy';
 import { libraryIcons, PaperProgress } from './VocabularyUI';
 
 interface DashboardProps {
   study: VocabularyStudy;
   now: number;
-  due: number;
-  hasNew: boolean;
+  dueIds: string[];
+  newWords: Vocabulary[];
   openLibrary: (scope: Scope) => void;
   openRecords: () => void;
   recordsButtonRef: Ref<HTMLButtonElement>;
   openEditor: () => void;
   openSettings: () => void;
-  onLearn: () => void;
+  onStudy: (mode: StudyMode) => void;
+}
+
+function StudyCard({ mode, title, remaining, countLabel, completed, total, buttonLabel, onStudy }: {
+  mode: StudyMode;
+  title: string;
+  remaining: number;
+  countLabel: string;
+  completed: number;
+  total: number;
+  buttonLabel: string;
+  onStudy: (mode: StudyMode) => void;
+}) {
+  const titleId = `vs-study-${mode}-title`;
+  return <section className="vs-study-card" aria-labelledby={titleId}>
+    <h2 id={titleId}>{title}</h2>
+    <p className="vs-study-count"><b>{remaining}</b><span>{countLabel}</span></p>
+    <div className="vs-study-progress">
+      <div><span>进度</span><b>{total > 0 ? `${completed} / ${total}` : '—'}</b></div>
+      <PaperProgress value={total > 0 ? 100 * completed / total : 0} label={`${title}进度`} />
+    </div>
+    <button type="button" className="skeuo-btn-orange font-sans text-xs font-semibold" disabled={remaining === 0} onClick={() => onStudy(mode)}>
+      {buttonLabel}
+    </button>
+  </section>;
 }
 
 const shelves = ['all', 'uncategorized', 'listening', 'reading', 'speaking'] as const;
@@ -23,22 +47,35 @@ const shelfIcons = { ...libraryIcons, all: LibraryBig, uncategorized: Inbox };
 const writing = LIBRARIES.slice(3).map(library => library.id);
 const writingChildIds = writing.map(library => 'vs-writing-' + library).join(' ');
 export function VocabularyDashboard({
-  study, now, due, hasNew, openLibrary, openRecords, recordsButtonRef, openEditor, openSettings, onLearn,
+  study, now, dueIds, newWords, openLibrary, openRecords, recordsButtonRef, openEditor, openSettings, onStudy,
 }: DashboardProps) {
   const [writingOpen, setWritingOpen] = useState(false);
   const stats = studyStats(study, now);
+  const due = dueIds.length;
+  const hasNew = newWords.length > 0;
+  const newQueue = study.tasks[taskKey('all', 'new')]?.queue ?? [];
+  const newCardIds = new Set(newWords.map(word => cardKey(word.id)));
+  const remainingInNewTask = newQueue.filter(id => newCardIds.has(id)).length;
+  const resumingNew = remainingInNewTask > 0;
+  const newTotal = hasNew && !resumingNew ? 0 : newQueue.length;
+  let newAction = newTotal > 0 ? '本次已完成' : '暂无新词';
+  if (hasNew) newAction = resumingNew ? '继续学习' : '开始学习';
+
+  let reviewAction = stats.dailyTotal > 0 ? '今日已完成' : '暂无待复习';
+  if (due > 0) {
+    const reviewTask = study.tasks[taskKey('all', 'review')];
+    const unchecked = new Set(reviewTask?.queue);
+    for (const log of reviewTask ? taskLogs(study, reviewTask) : []) unchecked.delete(log.cardId);
+    const continuingReview = stats.finished > 0 || dueIds.some(id => unchecked.has(id));
+    reviewAction = continuingReview ? '继续复习' : '开始复习';
+  }
+
   const counts = new Map<Scope, number>([['all', study.vocabulary.length]]);
   for (const word of study.vocabulary) {
     const scopes = word.categories.length ? word.categories : ['uncategorized'] as const;
     for (const scope of scopes) counts.set(scope, (counts.get(scope) ?? 0) + 1);
   }
   const writingCount = study.vocabulary.filter(word => word.categories.some(category => writing.includes(category))).length;
-  const reviewTask = study.tasks[taskKey('all', 'review')];
-  const newTask = study.tasks[taskKey('all', 'new')];
-  let learnLabel = study.vocabulary.length ? '今日已完成' : '暂无词汇';
-  if (due) learnLabel = stats.finished || (reviewTask && nextCard(study, reviewTask, now)) ? '继续复习' : '开始复习';
-  else if (hasNew) learnLabel = newTask && nextCard(study, newTask, now) ? '继续学习' : '学习新词';
-  else if (pendingStep(study, 'all', now) !== undefined) learnLabel = '稍后复习';
 
   function libraryTile(library: Scope, slot?: number) {
     const Icon = shelfIcons[library];
@@ -62,17 +99,12 @@ export function VocabularyDashboard({
       </div>
     </header>
 
-    <section className="vs-today" aria-labelledby="vs-today-title">
-      <h2 id="vs-today-title" className="sr-only">今日学习</h2>
-      <p className="vs-today-count"><b>{due}</b><span>词待复习</span></p>
-      {due > 0 && <div className="vs-today-progress">
-        <div><span>复习进度</span><b>{stats.finished} / {stats.dailyTotal}</b></div>
-        <PaperProgress value={stats.dailyTotal ? 100 * stats.finished / stats.dailyTotal : 0} label="今日复习进度" />
-      </div>}
-      <button className="vs-btn vs-primary vs-learn-key" disabled={!due && !hasNew} onClick={onLearn}>
-        {learnLabel}{(due > 0 || hasNew) && <ArrowRight size={16} />}
-      </button>
-    </section>
+    <div className="vs-study-grid">
+      <StudyCard mode="new" title="学习新词" remaining={newWords.length} countLabel="词待学习"
+        completed={newTotal - remainingInNewTask} total={newTotal} buttonLabel={newAction} onStudy={onStudy} />
+      <StudyCard mode="review" title="今日复习" remaining={due} countLabel="词待复习"
+        completed={stats.finished - stats.repeatedDue} total={stats.dailyTotal} buttonLabel={reviewAction} onStudy={onStudy} />
+    </div>
 
     <section className="vs-library-section" aria-labelledby="vs-library-title">
       <div className="vs-section-line"><h2 id="vs-library-title">我的词库</h2></div>

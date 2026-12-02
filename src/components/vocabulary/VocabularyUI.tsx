@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowLeft, BarChart3, BookOpen, GitBranch, Headphones, Map, MessageCircle, PenLine, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BarChart3, BookOpen, GitBranch, Headphones, Map, MessageCircle, PenLine, X } from 'lucide-react';
 import { LIBRARIES } from '../../lib/vocabularyStudy';
-import type { Library } from '../../lib/vocabularyStudy';
+import type { Library, StudyMode } from '../../lib/vocabularyStudy';
 
 export const libraryIcons = {
   listening: Headphones, reading: BookOpen, speaking: MessageCircle, charts: BarChart3,
@@ -16,6 +16,17 @@ export function BackButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className="vs-btn vs-back" onClick={onClick}>
     <ArrowLeft size={16} aria-hidden="true" />返回
   </button>;
+}
+
+export function StudyButtons({ hasNew, due, onStudy }: {
+  hasNew: boolean; due: number; onStudy: (mode: StudyMode) => void;
+}) {
+  return <>
+    <button className="vs-btn" disabled={!hasNew} onClick={() => onStudy('new')}>学习新词</button>
+    <button className="vs-btn vs-primary vs-review-key" disabled={due === 0} onClick={() => onStudy('review')}>
+      开始复习<ArrowRight size={16} aria-hidden="true" />
+    </button>
+  </>;
 }
 
 export function PaperProgress({ value, label }: { value: number; label: string }) {

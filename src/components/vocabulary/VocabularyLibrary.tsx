@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { ChevronDown, Edit3, Plus, Search, Volume2 } from 'lucide-react';
 import { State } from 'ts-fsrs';
 import { CARD_STATE_LABELS, cardKey, changeCategories, inScope, scopeName, wordStatuses } from '../../lib/vocabularyStudy';
-import type { Library, Scope, VocabularyStudy, WordStatus } from '../../lib/vocabularyStudy';
+import type { Library, Scope, StudyMode, VocabularyStudy, WordStatus } from '../../lib/vocabularyStudy';
 import type { UpdateStudy } from '../../hooks/useVocabularyStudy';
-import { BackButton, CategoryButtons, reviewDate, speakWord, StudyDialog } from './VocabularyUI';
+import { BackButton, CategoryButtons, reviewDate, speakWord, StudyButtons, StudyDialog } from './VocabularyUI';
 import { VocabularyStatusFilter } from './VocabularyStatusFilter';
 import { VocabularyWordEditor } from './VocabularyDialogs';
 
@@ -19,11 +19,11 @@ interface LibraryProps {
   due: number;
   hasNew: boolean;
   onBack: () => void;
-  onLearn: () => void;
+  onStudy: (mode: StudyMode) => void;
   onAdd: () => void;
 }
 
-export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBack, onLearn, onAdd }: LibraryProps) {
+export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBack, onStudy, onAdd }: LibraryProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<WordStatus | 'all'>('all');
   const [bulk, setBulk] = useState(false);
@@ -72,7 +72,7 @@ export function VocabularyLibrary({ scope, study, update, now, due, hasNew, onBa
       <h1>{scopeName(scope)} <small>{items.length} 词</small></h1>
       <div className="vs-actions">
         <button className={due || hasNew ? 'vs-btn' : 'vs-btn vs-primary'} onClick={onAdd}><Plus size={16} />添加词汇</button>
-        <button className="vs-btn vs-primary" disabled={!due && !hasNew} onClick={onLearn}>{due ? '开始复习' : '学习新词'}</button>
+        <StudyButtons due={due} hasNew={hasNew} onStudy={onStudy} />
       </div>
     </header>
     <section aria-label="词汇列表" className="vs-list-panel">

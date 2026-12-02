@@ -203,19 +203,32 @@ export function newCandidates(study: VocabularyStudy, scope: Scope) {
 }
 
 export function startTask(study: VocabularyStudy, scope: Scope, mode: StudyMode, now: number) {
-  const due = dueCards(study, scope, now);
-  if (due.length) mode = 'review';
-  const cards = mode === 'new' ? { ...study.cards } : study.cards;
-  let queue = due;
   const key = taskKey(scope, mode);
   const previous = study.tasks[key];
-  if (previous && nextCard(study, previous, now)) return study;
+  let cards = study.cards;
+  let queue: string[];
   if (mode === 'new') {
+    if (previous && nextCard(study, previous, now)) return study;
+    cards = { ...cards };
     queue = newCandidates(study, scope).map(word => {
-      const key = cardKey(word.id);
-      cards[key] ??= { wordId: word.id, fsrs: pack(createEmptyCard(now)) };
-      return key;
+      const id = cardKey(word.id);
+      cards[id] ??= { wordId: word.id, fsrs: pack(createEmptyCard(now)) };
+      return id;
     });
+  } else {
+    queue = dueCards(study, scope, now);
+    if (previous) {
+      const rated = new Set(taskLogs(study, previous).map(log => log.cardId));
+      const due = new Set(queue);
+      // A later FSRS interval starts fresh when the previous batch was completed.
+      if (previous.queue.some(id => due.has(id) && !rated.has(id))) {
+        const queued = new Set(previous.queue);
+        const newlyDue = queue.filter(id => !queued.has(id));
+        if (!newlyDue.length) return study;
+        const resumed = { ...previous, queue: [...previous.queue, ...newlyDue], revision: previous.revision + 1 };
+        return { ...study, tasks: { ...study.tasks, [key]: resumed } };
+      }
+    }
   }
   if (!queue.length) return study;
   const task = { id: crypto.randomUUID(), mode, scope, queue, revision: 0 };

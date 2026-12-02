@@ -228,7 +228,7 @@ function SessionSummary({ summary, now, waiting, due, hasNew, home, startNew, co
     <div className="vs-actions">
       <button className={`vs-btn${due || hasNew ? '' : ' vs-primary'}`} onClick={home}>返回首页</button>
       {due > 0 && <button className="vs-btn vs-primary" onClick={continueReview}>继续复习<ArrowRight size={16} /></button>}
-      {due === 0 && hasNew && <button className="vs-btn vs-primary" onClick={startNew}>学习新词<ArrowRight size={16} /></button>}
+      {hasNew && <button className="vs-btn" onClick={startNew}>学习新词<ArrowRight size={16} /></button>}
     </div>
   </section>;
 }
