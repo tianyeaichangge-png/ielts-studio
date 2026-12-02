@@ -34,8 +34,15 @@
   --workspace-line: #dcd6cc;
   --workspace-hover: #eee9df;
   --workspace-accent: #ea5b25;
+  --module-nav-selected-border: color-mix(in srgb, var(--workspace-line) 90%, var(--workspace-ink));
+  --module-nav-selected-highlight: linear-gradient(180deg, rgb(255 255 255 / 0.7), transparent);
+  --module-nav-selected-shadow: 0 1px 2px rgb(44 42 41 / 0.11);
+  --module-nav-pressed-shadow: 0 0.5px 1px rgb(44 42 41 / 0.1);
   --skeuo-ivory-face: linear-gradient(180deg, #fdfcf9, #f2efe7);
   --skeuo-ivory-hover: linear-gradient(180deg, #fff, #f5f2ea);
+  --skeuo-ivory-border: #c5c1b5;
+  --skeuo-ivory-shadow: 0 1px 2px rgb(38 37 35 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.95);
+  --skeuo-ivory-pressed-shadow: 0 1px 2px rgb(38 37 35 / 0.10), inset 0 1px 2px rgb(38 37 35 / 0.08);
   --skeuo-orange-face: linear-gradient(180deg, #f0642e, var(--workspace-accent));
   --skeuo-orange-hover: linear-gradient(180deg, #f46d38, #ee602a);
   --workspace-gutter: clamp(1rem, 2.5vw, 3rem);
@@ -271,11 +278,11 @@
 
 .module-nav-item:is([aria-pressed="true"], [aria-current="page"]),
 .app-nav-item[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--workspace-line) 90%, var(--workspace-ink));
+  border-color: var(--module-nav-selected-border);
   background-color: var(--workspace-side);
-  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.7), transparent);
+  background-image: var(--module-nav-selected-highlight);
   font-weight: 600;
-  box-shadow: 0 1px 2px rgb(44 42 41 / 0.11);
+  box-shadow: var(--module-nav-selected-shadow);
 }
 
 .module-nav-item:is([aria-pressed="true"], [aria-current="page"]) {
@@ -289,7 +296,7 @@
 .module-nav-item:is([aria-pressed="true"], [aria-current="page"]):active,
 .app-nav-item[aria-current="page"]:active {
   background-color: var(--workspace-side);
-  box-shadow: 0 0.5px 1px rgb(44 42 41 / 0.1);
+  box-shadow: var(--module-nav-pressed-shadow);
 }
 
 .module-nav-item[data-learning-pulse] {
@@ -873,11 +880,9 @@
 /* Physical Mechanical Keys (Unified 1:1 Injection-Molded Warm Ivory Surface) */
 .skeuo-btn-light {
   background: var(--skeuo-ivory-face);
-  border: 1px solid #C5C1B5;
+  border: 1px solid var(--skeuo-ivory-border);
   color: #262523;
-  box-shadow:
-    0 1px 2px rgba(38, 37, 35, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  box-shadow: var(--skeuo-ivory-shadow);
   transition: all 0.08s ease;
 }
 
@@ -887,9 +892,7 @@
 
 .skeuo-btn-light:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow:
-    0 1px 2px rgba(38, 37, 35, 0.10),
-    inset 0 1px 2px rgba(38, 37, 35, 0.08);
+  box-shadow: var(--skeuo-ivory-pressed-shadow);
 }
 
 .skeuo-btn-dark,
