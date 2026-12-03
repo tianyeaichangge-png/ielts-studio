@@ -2333,36 +2333,36 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                =============================================================== */}
             <div
               ref={reportReferencePaneRef}
-              className="workspace-pane workspace-pane--reference pane-scroll justify-between"
+              className="workspace-pane workspace-pane--reference pane-scroll"
               role="region"
               aria-label="题目和作文原稿"
               tabIndex={0}
             >
-              <div>
-                {/* Left Page Top Bar */}
-                <div className="pane-toolbar select-none">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    {!isHistoryMode && (
-                      <button
-                        type="button"
-                        onClick={handleReturnToCatalog}
-                        className="skeuo-switch-thumb inline-flex h-7 items-center gap-1 rounded-lg px-3 text-xs font-semibold leading-none text-[#262523] transition-all hover:brightness-[1.01] active:translate-y-[1px]"
-                      >
-                        <span className="leading-none">← 返回</span>
-                      </button>
-                    )}
-                    <span className="truncate font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#7A7873] leading-none translate-y-[1px]">
-                      {isHistoryMode
-                        ? `ARCHIVE · ${formatPrintedStamp(displayedTopicTag)}`
-                        : formatPrintedStamp(displayedTopicTag)}
-                    </span>
-                  </div>
-
-                  <span className="font-mono text-xs text-[#7A7873]">
-                    {displayedWordCount} words
+              {/* Left Page Top Bar */}
+              <div className="pane-toolbar writing-report-toolbar select-none">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {!isHistoryMode && (
+                    <button
+                      type="button"
+                      onClick={handleReturnToCatalog}
+                      className="skeuo-switch-thumb inline-flex h-7 items-center gap-1 rounded-lg px-3 text-xs font-semibold leading-none text-[#262523] transition-all hover:brightness-[1.01] active:translate-y-[1px]"
+                    >
+                      <span className="leading-none">← 返回</span>
+                    </button>
+                  )}
+                  <span className="truncate font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-[#7A7873] leading-none translate-y-[1px]">
+                    {isHistoryMode
+                      ? `ARCHIVE · ${formatPrintedStamp(displayedTopicTag)}`
+                      : formatPrintedStamp(displayedTopicTag)}
                   </span>
                 </div>
 
+                <span className="font-mono text-xs text-[#7A7873]">
+                  {displayedWordCount} words
+                </span>
+              </div>
+
+              <div>
                 {/* Compact Prompt Section */}
                 <div className="pane-content border-b border-[#DCD6CC]">
                   <div className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#9E988E]">
@@ -2427,7 +2427,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
 
               {/* Left Page Footer (Draft mode allows re-submitting after edits) */}
               {!isHistoryMode && (
-                <div className="pane-toolbar pane-footer">
+                <div className="pane-toolbar pane-footer mt-auto">
                   <span className="font-mono text-[11px] text-[#7A7873]">
                     可直接修改上方原稿并再次交卷
                   </span>
@@ -2462,7 +2462,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
             >
               {/* History Mode Top Bar OR Draft Graded Top Bar */}
               {isHistoryMode ? (
-                <div className="pane-toolbar writing-history-toolbar">
+                <div className="pane-toolbar writing-report-toolbar writing-history-toolbar">
                   <button
                     type="button"
                     onClick={handleReturnFromHistory}
@@ -2527,7 +2527,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                   </button>
                 </div>
               ) : (
-                <div className="pane-toolbar">
+                <div className="pane-toolbar writing-report-toolbar">
                   <span className="font-mono text-[11px] text-[#7A7873]">
                     当前批改成绩单 ·{' '}
                     {new Date(activeRightReport.createdAt).toLocaleTimeString(

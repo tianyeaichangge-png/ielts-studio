@@ -393,6 +393,16 @@
   --workspace-side: var(--workspace-paper);
 }
 
+.writing-report-toolbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+}
+
+.writing-report .pane-scroll {
+  scroll-padding-block-start: 3.5rem;
+}
+
 .writing-prompt-label {
   margin-block-end: 0.625rem;
   font-size: 0.75rem;
@@ -797,6 +807,10 @@
 @media (max-width: 899px) {
   .micro-split {
     min-height: 0;
+  }
+
+  .writing-report-toolbar {
+    inset-block-start: var(--app-header-height);
   }
 
   .writing-manuscript + .pane-footer {
