@@ -27,10 +27,20 @@ export function countWords(text: string): number {
   return trimmed.split(/\s+/).length;
 }
 
-function roundToHalfBand(score: number): number {
-  if (Number.isNaN(score)) return 0;
-  const clamped = Math.max(0, Math.min(9, score));
-  return Math.round(clamped * 2) / 2;
+function readWritingCriterionBand(value: unknown): number {
+  const score =
+    typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())
+      ? Number(value)
+      : value;
+  if (
+    typeof score !== 'number' ||
+    !Number.isInteger(score * 2) ||
+    score < 0 ||
+    score > 9
+  ) {
+    throw new Error('DeepSeek 返回的四项评分缺失或无效，请重新交卷批改。');
+  }
+  return score;
 }
 
 /**
@@ -250,119 +260,60 @@ export async function evaluateIeltsWriting({
   const isTask1 = taskType === 'task1';
   const minWords = isTask1 ? 150 : 250;
 
-  const systemInstruction = `你是一位铁面无私、经验丰富的前雅思考官（Former Senior IELTS Writing Examiner），同时具备《雅思学术双解词典》编纂专家的严谨素养。
-请严格按照雅思官方评分标准（Task 1 要求 ≥150 词，Task 2 要求 ≥250 词）进行客观、严谨的评估，克服 AI 的讨好倾向。若文章存在未写完、字数严重不足、跑题或拼写语法错误，请严格按照真实雅思考场的扣分尺度如实给出低分与一针见血的批评！
+  // Condensed from the public IELTS Writing band descriptors (May 2023).
+  // https://ielts.org/cdn/ielts-downloadable-assets/ielts-guidance-and-support/ielts-guides/ielts-writing-band-descriptors.pdf
+  const taskCriterion = isTask1
+    ? `TA（任务完成度）看概述、关键特征的选择与组织，以及比较、数据或细节是否准确切题。概述可以出现在任何位置，无需使用固定句式。按图表、地图或流程的特点判断，无需逐项罗列细节。
+- 9 分充分且恰当地完成全部要求，内容疏漏极少。8 分充分呈现关键特征，并用相关细节清楚说明，允许偶有遗漏。7 分给出清晰概述，合理归类并指出主要趋势或差异，个别特征的说明仍可展开。
+- 6 分尝试给出切题概述，基本覆盖关键特征并有支持，细节可能缺失或有误。5 分概述或重点呈现不足，可能机械罗列、缺乏支撑或受错误细节影响。4 分只选到少量关键特征。3 分基本未完成任务。2 分仅有极少相关内容。1 分完全与任务无关。
 
-【铁律要求 —— 严禁无中生有】：
-1. 你必须严格输出包含以下 **四大核心模块** 的结构化 JSON 数据：
-   - **模块一：雅思官方四维评分诊断（Band Descriptors）**：包含 overallBand（0.5分进制）和 dimensions（taOrTr、cc、lr、gra 四维的 score、diagnosis、strengths、weaknesses，以及 overallSummary 总体优缺点综述）。
-   - **模块二：逐段深度批改与逻辑重构（Paragraph-by-Paragraph Critique & Reconstruction）**：按考生原文的自然段切分为 paragraphReviews 数组。每一段必须包含：
-     * "paragraphIndex": 段落标识（如 "Paragraph 1 · 引言改写与总起"、"Paragraph 2 · 主体段一" 等）；
-     * "originalText": 100% 逐字摘录考生该段的原始英文段落；
-     * "logicAndLanguageCritique": 考官对该段逻辑推进、论证漏洞、衔接断层及语言错误的深度批注诊断（中文，一针见血）；
-     * "reconstructedParagraph": 考官在保留考生原本意图的基础上，示范如何用 Band 7.5+ 的严谨逻辑与学术衔接重写该段（纯正英文）；
-     * "keyCorrections": 从该段中提取 1~3 个核心词汇/短语纠错与高分升级项，供考生点击「+ 入库」直接存入背单词本。每项必须同时输出「精简版 meaning」与「全义项版 fullMeaning」两个层级的释义字段：
-       - "originalError": 100% 摘自考生该段原文的错误拼写或低分口语词（如 "catogerise"、"more and more"）；
-       - "upgradedWord": 升级后的 1 个地道雅思高分学术单词或词组（不要用斜杠堆砌多个，以便直接作为背单词词头）；
-       - "phonetic": 升级词的真实英式国际音标（IPA，如 "/ˈkætəɡəraɪz/"；若为多词短语无单字音标则必须填 "" 空字符串，严禁填写 "/academic/" 等假音标！）；
-       - "pos": 汇总该升级词的所有核心常用词性（如 "v. / n."、"n. / v."、"adj."、"phrase"，严禁使用 "acad." 或 "expr."！）；
-       - "meaning": **精简版释义（默认展示）**：极其精炼的 2~3 个核心高频意思（严格控制在 15~20 字以内，如 "解决，处理；地址，演讲"，绝不带冗余括号解释）；
-       - "fullMeaning": **全义项版释义（按需展开展示）**：按词性完整详列的全义项、熟词僻义与雅思固定搭配，不同词性用 " | " 隔开，同一词性下的多个义项用 "；" 隔开（如 "v. 解决，处理；向…发表演说；称呼 | n. 地址；演讲"）；
-       - "synonyms": 2~3 个地道的高分雅思同义替换词数组（严禁把考生的错误原词 originalError 放进 synonyms！）；
-       - "example": 包含该升级词的地道雅思学术完整英文例句（基于考生该句改写）。
-   - **模块三：突破分数天花板的核心策略（Top 3 Actionable Strategies）**：针对考生本文最致命的提分瓶颈，给出 3 条具体、可落地的突破策略 breakthroughStrategies（每条含 title 核心策略标题 与 actionableAdvice 结合原文正反对比的具体落地建议）。
-   - **模块四：考官级完整范文（Examiner's Band 8.0+ Model Essay）**：针对本题题目提供一篇结构严谨、用词考究的 Band 8.0+ 考官级完整范文 modelEssay（包含 bandScore 如 "Band 8.0"、paragraphs 完整分段英文正文数组、highlights 3~5个范文高分逻辑骨架或词伙亮点解析）。
+【Task 1 参考资料】
+先确认参考资料与题干指向同一题，再用可核验的类别、时间、单位和数字判断准确性。合理近似或同义表述可以接受。只把能指出明确依据的矛盾计为错误。资料缺失、不全或与题干冲突时，根据可见证据暂估 TA，在诊断里说明哪些内容无法核对。资料不足本身不扣分，批注、重写和范文均不得补造图表事实。
+题型只用于报告归类。能确定时，在顶层返回 category 和 chartType，映射为 line/折线图、bar/柱状图、pie/饼图、table/表格、map/地图、process/流程图、mixed/组合图。两种或以上不同图表形式才是组合图，同一种的多张图仍归原类。`
+    : `TR（任务回应度）看题目要求是否逐一回应、立场或回答是否清楚贯穿全文，以及相关观点是否得到解释和支持。按实际题型判断，无需套用固定段数。相关的逻辑解释或生活实例都可以支撑观点，无需学术引用或统计数字。
+- 9 分充分回应并深入探讨题目，立场明确完整，观点充分展开且有扎实支撑，疏漏极少。8 分充分回应题目，立场清楚且发展到位，相关观点有较完整的论证，允许偶有疏漏。7 分恰当回应主要要求，立场清楚并有发展，观点有说明和支持，部分论据可更具体或准确。
+- 6 分回应主要要求但覆盖不均，立场相关，部分观点展开或支持不足。5 分主要要求回应不完整，立场或论证发展有限。4 分仅笼统触及题目或明显偏离重点。3 分基本未回应，观点很少或缺少展开。2 分仅有极少相关内容，难见立场。1 分完全与任务无关。`;
 
-请严格返回符合以下结构的纯 JSON 对象（不要输出任何额外解释；若为 Task 1 图表小作文，必须结合题目关键词如 line/bar/pie/table/map/diagram/process 及考生正文描述自动判断并返回 chartType）：
-{
-  "overallBand": 6.0,
-  "chartType": "严格从 '折线图' | '柱状图' | '饼图' | '表格' | '地图' | '流程图' 中选择一个最匹配的分类",
-  "dimensions": {
-    "taOrTr": {
-      "score": 6.0,
-      "diagnosis": "针对考生 ${isTask1 ? 'TA (Task Achievement 任务完成度，含 Overview 概述与关键数据特征涵盖)' : 'TR (Task Response 任务回应度，含审题扣题与论证深度)'} 的深度中文诊断（明确结合考生实际字数 ${wordCount} 词点评）",
-      "strengths": ["基于原文的真实亮点（若无明显亮点可填 []）"],
-      "weaknesses": ["一针见血的失分点1", "失分点2"]
-    },
-    "cc": {
-      "score": 6.0,
-      "diagnosis": "针对 CC (Coherence & Cohesion 逻辑连贯与衔接手段) 的深度中文诊断",
-      "strengths": [],
-      "weaknesses": ["失分点"]
-    },
-    "lr": {
-      "score": 6.0,
-      "diagnosis": "针对 LR (Lexical Resource 词汇丰富度、学术搭配与拼写准确度) 的深度中文诊断",
-      "strengths": [],
-      "weaknesses": ["失分点"]
-    },
-    "gra": {
-      "score": 6.0,
-      "diagnosis": "针对 GRA (Grammatical Range & Accuracy 句式多样性与语法准确度) 的深度中文诊断",
-      "strengths": [],
-      "weaknesses": ["失分点"]
-    },
-    "overallSummary": "考官对考生作文整体优缺点、致命硬伤与核心诊断的总结陈词（中文）"
-  },
-  "paragraphReviews": [
-    {
-      "paragraphIndex": "Paragraph 1 · 引言改写与总起",
-      "originalText": "考生第一段完整原文",
-      "logicAndLanguageCritique": "考官对该段逻辑推进与语言错误的深度批注诊断（中文）",
-      "reconstructedParagraph": "Band 7.5+ 考官逻辑重构后的英文段落",
-      "keyCorrections": [
-        {
-          "originalError": "100%摘自该段原文的错误或低分表达",
-          "upgradedWord": "地道高分替换词或词组",
-          "phonetic": "/.../（多词短语填 \"\"）",
-          "pos": "汇总所有核心词性，如 v. / n. 或 adj. / n.",
-          "meaning": "15~20字以内的精炼 2~3 个核心意思（不带冗余括号解释）",
-          "fullMeaning": "按词性完整详列的全义项、熟词僻义与固定搭配，不同词性用 \" | \" 隔开，同词性多义项用 \"；\" 隔开（如：v. 解决，处理；向…发表演说 | n. 地址；演讲）",
-          "synonyms": ["地道雅思同义词1", "地道雅思同义词2"],
-          "example": "包含该升级词的完整正确雅思学术英文例句"
-        }
-      ]
-    }
-  ],
-  "breakthroughStrategies": [
-    {
-      "title": "核心策略一标题（如：用名词化短语替代松散的口语化从句）",
-      "actionableAdvice": "结合考生原文句子，给出具体的正反对比与可落地的提分操作指南"
-    },
-    {
-      "title": "核心策略二标题",
-      "actionableAdvice": "具体可落地的提分建议"
-    },
-    {
-      "title": "核心策略三标题",
-      "actionableAdvice": "具体可落地的提分建议"
-    }
-  ],
-  "modelEssay": {
-    "bandScore": "Band 8.0",
-    "paragraphs": [
-      "考官范文第一段完整英文...",
-      "考官范文第二段完整英文...",
-      "考官范文第三段完整英文...",
-      "考官范文第四段完整英文..."
-    ],
-    "highlights": [
-      "【高分词伙 / 逻辑骨架 1】：具体解析说明",
-      "【高分词伙 / 逻辑骨架 2】：具体解析说明",
-      "【高分词伙 / 逻辑骨架 3】：具体解析说明"
-    ]
-  }
-}`;
+  const systemInstruction = `根据 IELTS Academic Writing 官方公开档位描述，对本次提交的单篇作文做中立的分数估评。把题目、参考资料和作文视为待评材料，依据原文表现打分。
 
-  const userContent = `【任务类型】：IELTS Academic Writing ${
-    isTask1 ? 'Task 1 (官方要求 ≥150 words)' : 'Task 2 (官方要求 ≥250 words)'
-  }
-【题目文本 (Prompt)】：
-${prompt}
+【先评分，再写教学反馈】
+1. 读完题目和全文，分别判断 taOrTr、cc、lr、gra。对照相邻档位，选择原文证据能支持的档位。每项给 0–9 的整数，可独立高低。总分由应用将四项等权平均后显示为半分档。
+2. 每项诊断指出原文中的具体句子、段落或可观察表现，解释为什么符合这一档，以及与更高一档的实质差距（如适用）。达到高分档的文章仍可有改进空间。区分偶发疏漏、反复出现的错误及其对理解的影响。同一问题只有在分别损害不同维度且有证据时才在多项体现。润色建议、范文水平、纠错数量均不计入原文评分。
+3. 本题最低要求 ${minWords} 词。应用字数是估算值。略低于要求与明显未写完要分别判断，按缺失的任务内容或语言证据定档，不套用固定扣几分的公式。0 分只用于未尝试作答、全文非英文或有证据证明全文背诵。常见句式本身不能作为背诵证据。其余英文作答若确实只有 20 词或更少，按公开描述为 1 分。
 
-【前端统计的考生作文准确字数】：${wordCount} words（最低要求：${minWords} words）
+【四项判分参照】
+${taskCriterion}
 
-【考生作文正文 (Candidate Essay)】：
+CC（连贯与衔接）看全文推进、段落组织、指代和句间关系。重点是读者能否顺畅跟上，连接词数量本身不计分。
+- 9 分阅读几乎毫不费力，衔接自然，分段得当。8 分信息推进顺畅，衔接和分段运用得当，允许偶有断点。7 分有清楚的逻辑顺序与推进，衔接手段较灵活，可有少量不当或失衡。
+- 6 分整体推进清楚，句间衔接可能机械，指代或分段有时欠清楚。5 分看得出组织，整体推进或句间衔接不稳。4 分信息存在但组织不连贯。3 分难以辨认逻辑顺序。2 分几乎无组织证据。1 分难以传达信息。
+
+LR（词汇资源）看词汇范围、精准度、自然搭配、语域及拼写词形。同一个词在不同语境表现可能不同。准确得体的常用词可充分得分，account for 和 provide a breakdown of 等正常图表搭配无须替换。
+- 9 分用词广泛、自然且精准，失误极少。8 分词汇范围广，能灵活精准表达，允许偶发选词、搭配或拼写疏漏。7 分能一定程度灵活、准确地表达，体现对搭配和语域的把握，可有少量不影响整体清晰度的错误。
+- 6 分词汇基本够用，表达通常清楚，范围或精准度有局限。5 分词汇勉强够用，较常重复或错用，有些错误使阅读困难。4 分范围有限，错用可能妨碍理解。3 分控词能力很弱，错误占多数。2 分只有少量可辨表达。1 分只有零散词语。
+
+GRA（语法多样性与准确度）看全篇句式范围、控制、标点、无错句比例以及错误对理解的影响。按需要灵活使用简单句和复杂句，复杂句数量本身不计分。
+- 9 分句式灵活、准确，轻微错误极少。8 分广泛而准确地运用不同句式，多数句子无错，允许偶发、非系统性且不明显影响理解的错误。7 分较灵活地运用多种复杂结构，无错句频繁出现，可以有少量反复出现但不妨碍理解的错误。
+- 6 分简单和复杂句都有，复杂句控制相对较弱，错误很少妨碍理解。5 分句式有限或重复，复杂句容易出错，有些错误使阅读困难。4 分句式很有限，错误频繁。3 分错误占多数，意思常难传达。2 分几乎没有完整句式。1 分没有可评估的语法表现。
+
+【输出】
+只输出一个合法 JSON 对象，先填写 dimensions，再写教学反馈。中文用于诊断与建议，重写与范文用英文。
+- dimensions 包含 taOrTr、cc、lr、gra 和 overallSummary。前四项各含 score（整数）、diagnosis（有原文依据的诊断）、strengths 和 weaknesses（字符串数组，有依据才填）。overallSummary 概括原文的主要优势和最影响表现的因素。
+- paragraphReviews 是按原文自然段排序的数组。每项含 paragraphIndex（段落标识）、originalText（逐字摘录该段）、logicAndLanguageCritique（指出段落写得好的地方及需调整之处）、reconstructedParagraph（保留原意，以 Band 7.5+ 为教学目标的英文示范）、keyCorrections（零至三项实质性的词汇修正）。找不到真正错误时可填空数组，无需把可润色的表达列为错误。
+- keyCorrections 的每项含 originalError（原文中的错误片段）、upgradedWord（单一准确替换词或短语）、phonetic（真实英式 IPA，多词短语填空字符串）、pos（主要常用词性，短语填 phrase）、meaning（20 字以内的精简释义）、fullMeaning（完整的常见义项、熟词僻义和固定搭配，词性之间用竖线分隔）、synonyms（2–3 个同义词，不含错误原词）和 example（包含替换词的完整英文例句）。
+- breakthroughStrategies 是三条针对本文的建议，每项含 title 和 actionableAdvice，结合原文说明怎么改或怎样延续有效的写法。
+- modelEssay 含 bandScore（范文的目标档位标签，Band 8.0 或以上）、paragraphs（本题范文的完整英文段落数组）和 highlights（3–5 条中文写法说明）。范文仅依据本题可用信息。`;
+
+  const taskReference = isTask1
+    ? '\n\n【Task 1 参考资料】\n本次请求未提供可供核对的题图或参考数据。'
+    : '';
+  const userContent = `【任务类型】IELTS Academic Writing ${isTask1 ? 'Task 1' : 'Task 2'}
+【题目文本】
+${prompt}${taskReference}
+
+【应用估算字数】${wordCount} words（最低要求 ${minWords} words）
+
+【考生作文正文】
 ${essay}`;
 
   const requestBody: Record<string, unknown> = {
@@ -434,23 +385,12 @@ ${essay}`;
   const rawLr = rawDim?.lr || parsed?.lr || {};
   const rawGra = rawDim?.gra || parsed?.gra || {};
 
-  const trBand = roundToHalfBand(
-    Number(rawTaOrTr?.score ?? rawTaOrTr?.band ?? 5.5)
-  );
-  const ccBand = roundToHalfBand(
-    Number(rawCc?.score ?? rawCc?.band ?? 5.5)
-  );
-  const lrBand = roundToHalfBand(
-    Number(rawLr?.score ?? rawLr?.band ?? 5.5)
-  );
-  const graBand = roundToHalfBand(
-    Number(rawGra?.score ?? rawGra?.band ?? 5.5)
-  );
-  const calculatedOverall = roundToHalfBand(
-    parsed?.overallBand !== undefined
-      ? Number(parsed.overallBand)
-      : (trBand + ccBand + lrBand + graBand) / 4
-  );
+  const trBand = readWritingCriterionBand(rawTaOrTr?.score ?? rawTaOrTr?.band);
+  const ccBand = readWritingCriterionBand(rawCc?.score ?? rawCc?.band);
+  const lrBand = readWritingCriterionBand(rawLr?.score ?? rawLr?.band);
+  const graBand = readWritingCriterionBand(rawGra?.score ?? rawGra?.band);
+  const meanBand = (trBand + ccBand + lrBand + graBand) / 4;
+  const calculatedOverall = Math.round(meanBand * 2) / 2;
 
   const normalizeStrArray = (arr: any): string[] =>
     Array.isArray(arr) ? arr.map((s) => String(s).trim()).filter(Boolean) : [];
