@@ -107,26 +107,25 @@ export function App() {
           }
         }
 
-        if (migratedTask1.length > 0) {
-          setTask1Reports((prev) => {
+        const task1Saved =
+          migratedTask1.length === 0 || setTask1Reports((prev) => {
             const existingIds = new Set(prev.map((r) => r.id));
-            const uniqueNew = migratedTask1.filter(
-              (r) => !existingIds.has(r.id)
-            );
+            const uniqueNew = migratedTask1.filter((r) => !existingIds.has(r.id));
             return [...prev, ...uniqueNew];
-          });
-        }
-        if (migratedTask2.length > 0) {
-          setTask2Reports((prev) => {
+          }).ok;
+        const task2Saved =
+          migratedTask2.length === 0 || setTask2Reports((prev) => {
             const existingIds = new Set(prev.map((r) => r.id));
-            const uniqueNew = migratedTask2.filter(
-              (r) => !existingIds.has(r.id)
-            );
+            const uniqueNew = migratedTask2.filter((r) => !existingIds.has(r.id));
             return [...prev, ...uniqueNew];
-          });
+          }).ok;
+
+        const migratedEveryReport =
+          migratedTask1.length + migratedTask2.length === legacyList.length;
+        if (task1Saved && task2Saved && migratedEveryReport) {
+          window.localStorage.removeItem('ielts_studio_writing_reports_v1');
         }
       }
-      window.localStorage.removeItem('ielts_studio_writing_reports_v1');
     } catch {
       // ignore migration parse errors
     }
@@ -147,21 +146,27 @@ export function App() {
       if (report.taskType === 'task1') {
         const normalizedT1: WritingEvaluationReport = {
           ...report,
-          taskType: 'task1',
           firstCriterionLabel: 'TA',
           image: report.image || report.chartImageDataUrl || null,
-          chartImageDataUrl: report.chartImageDataUrl || report.image || null,
         };
-        setTask1Reports((prev) => [normalizedT1, ...prev]);
-      } else {
-        const normalizedT2: WritingEvaluationReport = {
-          ...report,
-          taskType: 'task2',
-          firstCriterionLabel: 'TR',
-          topicId: report.topicId || 'custom',
-        };
-        setTask2Reports((prev) => [normalizedT2, ...prev]);
+        return setTask1Reports((prev) =>
+          [normalizedT1, ...prev.filter((item) => item.id !== report.id)].map((item) =>
+            item.image && item.image === item.chartImageDataUrl
+              ? { ...item, chartImageDataUrl: undefined }
+              : item
+          )
+        );
       }
+
+      const normalizedT2: WritingEvaluationReport = {
+        ...report,
+        firstCriterionLabel: 'TR',
+        topicId: report.topicId || 'custom',
+      };
+      return setTask2Reports((prev) => [
+        normalizedT2,
+        ...prev.filter((item) => item.id !== report.id),
+      ]);
     },
     [setTask1Reports, setTask2Reports]
   );
