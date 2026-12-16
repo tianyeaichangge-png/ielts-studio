@@ -49,7 +49,7 @@ import {
   renderTextWithHighlights,
   upsertHighlightInList,
 } from '../lib/textHighlightUtils';
-import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useLocalStorage, type LocalStorageWriteResult } from '../hooks/useLocalStorage';
 import { detectTask1ChartType, identifyTask1ChartTypeWithAI } from '../lib/task1ChartClassification';
 import { MicroPracticeView } from './MicroPracticeView';
 import { WritingWorkspace } from './WritingWorkspace';
@@ -59,7 +59,7 @@ interface WritingModuleProps {
   aiConfig: DeepSeekConfig;
   task1Reports: WritingEvaluationReport[];
   task2Reports: WritingEvaluationReport[];
-  onSaveReport: (report: WritingEvaluationReport) => void;
+  onSaveReport: (report: WritingEvaluationReport) => LocalStorageWriteResult;
   onUpdateReport?: (report: WritingEvaluationReport) => void;
   onDeleteReport: (reportId: string, taskType: WritingTaskType) => void;
   vocabCards: VocabularyCard[];
@@ -75,6 +75,18 @@ interface WritingModuleProps {
 }
 
 type ViewMode = 'draft' | 'history';
+
+interface TemporaryReport {
+  report: WritingEvaluationReport;
+  saveResult: LocalStorageWriteResult;
+}
+
+function isReportForTask1Draft(report: WritingEvaluationReport, draft: Task1DraftState) {
+  return (
+    report.prompt === draft.prompt.trim() &&
+    (report.image || null) === (draft.image || null)
+  );
+}
 
 const HISTORY_ACTION_CLASS =
   'skeuo-btn-light inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-xs font-medium hover:text-[var(--workspace-accent)]';
@@ -270,6 +282,8 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
 
   // 2. Strict Mode Isolation: 'draft' vs 'history' + History Drawer
   const [viewMode, setViewMode] = useState<ViewMode>('draft');
+  const [temporaryReports, setTemporaryReports] =
+    useState<Partial<Record<WritingTaskType, TemporaryReport>>>({});
   const [historyIndex, setHistoryIndex] = useState<number>(0);
   const [isHistoryDrawerOpen, setIsHistoryDrawerOpen] =
     useState<boolean>(false);
@@ -603,7 +617,20 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
   }, [task2Draft.gradedReportId, task2Reports]);
 
   const draftReport = activeTaskType === 'task1' ? task1Report : task2Report;
-  const activeRightReport = isHistoryMode ? activeHistoryReport : draftReport;
+  const temporaryReport = temporaryReports[activeTaskType];
+  const temporaryMatchesDraft = temporaryReport && (
+    activeTaskType === 'task1'
+      ? isReportForTask1Draft(temporaryReport.report, task1Draft)
+      : temporaryReport.report.topicId === task2Draft.selectedTopicId &&
+        temporaryReport.report.prompt === task2ResolvedPrompt.trim()
+  );
+  const temporaryDraftReport = temporaryMatchesDraft ? temporaryReport : undefined;
+  const activeRightReport = isHistoryMode
+    ? activeHistoryReport
+    : temporaryDraftReport?.report || draftReport;
+  const reportSaveFailure = !isHistoryMode && temporaryDraftReport?.saveResult.ok === false
+    ? temporaryDraftReport.saveResult.reason
+    : undefined;
 
   const reportReferencePaneRef = useRef<HTMLDivElement>(null);
   const reportPaneRef = useRef<HTMLDivElement>(null);
@@ -621,35 +648,41 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
     }
   }, [hasReport, isHistoryMode, isMicroPracticeMode]);
 
+  const updateDisplayedReport = useCallback((report: WritingEvaluationReport) => {
+    const temporary = temporaryReports[report.taskType];
+    if (temporary?.report.id === report.id) {
+      setTemporaryReports((prev) => ({
+        ...prev,
+        [report.taskType]: { ...temporary, report },
+      }));
+      if (!temporary.saveResult.ok) return;
+    }
+    onUpdateReport?.(report);
+  }, [onUpdateReport, temporaryReports]);
+
   const handleApplyReportHighlight = useCallback(
     (selectedText: string, color: HighlightMarkerColor) => {
-      if (!activeRightReport || !onUpdateReport) return;
+      if (!activeRightReport) return;
       const nextHighlights = upsertHighlightInList(
         activeRightReport.userHighlights || [],
         selectedText,
         color
       );
-      onUpdateReport({
-        ...activeRightReport,
-        userHighlights: nextHighlights,
-      });
+      updateDisplayedReport({ ...activeRightReport, userHighlights: nextHighlights });
     },
-    [activeRightReport, onUpdateReport]
+    [activeRightReport, updateDisplayedReport]
   );
 
   const handleEraseReportHighlight = useCallback(
     (selectedText: string) => {
-      if (!activeRightReport || !onUpdateReport) return;
+      if (!activeRightReport) return;
       const nextHighlights = removeHighlightFromList(
         activeRightReport.userHighlights || [],
         selectedText
       );
-      onUpdateReport({
-        ...activeRightReport,
-        userHighlights: nextHighlights,
-      });
+      updateDisplayedReport({ ...activeRightReport, userHighlights: nextHighlights });
     },
-    [activeRightReport, onUpdateReport]
+    [activeRightReport, updateDisplayedReport]
   );
 
   // Displayed values on the Left Sheet (Strictly isolated by activeTaskType)
@@ -945,26 +978,17 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
       chartType: Task1ChartType;
       bandScore?: number;
       reportId?: string;
-    }): string => {
+    }): string | undefined => {
       const cleanPrompt = params.prompt.trim();
       const normPrompt = cleanPrompt.toLowerCase();
       const nowIso = new Date().toISOString();
-
-      // Un-mark from deleted keys if user re-submits this prompt
-      setDeletedTask1Keys((prevKeys) =>
-        prevKeys.filter(
-          (k) =>
-            k !== normPrompt &&
-            (!params.topicId || k !== params.topicId)
-        )
-      );
 
       let resolvedId =
         params.topicId && params.topicId !== 'custom'
           ? params.topicId
           : `t1-user-${Date.now()}`;
 
-      setTask1TopicBank((prevBank) => {
+      const savedTopic = setTask1TopicBank((prevBank) => {
         const list = Array.isArray(prevBank) ? [...prevBank] : [];
         const matchIdx = list.findIndex(
           (item) =>
@@ -1018,6 +1042,11 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
         return [newItem, ...list];
       });
 
+      if (!savedTopic.ok) return undefined;
+      // Restore a previously removed topic only after the topic entry exists.
+      setDeletedTask1Keys((prevKeys) =>
+        prevKeys.filter((key) => key !== normPrompt && key !== params.topicId)
+      );
       return resolvedId;
     },
     [setDeletedTask1Keys, setTask1TopicBank]
@@ -1215,13 +1244,17 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
 
   // Explicit [ ＋ 写篇新的 ] button after grading: clears ONLY the active task's draft
   const handleStartNewSheet = () => {
+    if (reportSaveFailure && !window.confirm('这次批改还没有保存。开始写新作文会关闭这份报告，继续吗？')) {
+      return;
+    }
+    let reset: LocalStorageWriteResult;
     setViewMode('draft');
     setIsTimerRunning(false);
     setErrorMsg(null);
     if (activeTaskType === 'task1') {
       setIsTask1TimeUpLocked(false);
       setTask1TimedWords(null);
-      setTask1Draft({
+      reset = setTask1Draft({
         selectedTopicId: 'custom',
         viewStep: 'catalog',
         prompt: '',
@@ -1233,7 +1266,7 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
     } else {
       setIsTask2TimeUpLocked(false);
       setTask2TimedWords(null);
-      setTask2Draft((prev) => ({
+      reset = setTask2Draft((prev) => ({
         ...prev,
         viewStep: 'catalog',
         customPrompt:
@@ -1248,6 +1281,51 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
         gradedReportId: null,
       }));
     }
+    if (reset.ok) {
+      setTemporaryReports((prev) => ({ ...prev, [activeTaskType]: undefined }));
+    }
+  };
+
+  const saveDraftReport = (report: WritingEvaluationReport) => {
+    const saveResult = onSaveReport(report);
+    if (!saveResult.ok) {
+      setTemporaryReports((prev) => ({
+        ...prev,
+        [report.taskType]: { report, saveResult },
+      }));
+      return;
+    }
+
+    let draftResult: LocalStorageWriteResult;
+    if (report.taskType === 'task1') {
+      const topicId = report.chartType
+        ? upsertTask1TopicBank({
+            topicId: report.topicId,
+            prompt: report.prompt,
+            chartImage: report.image || report.chartImageDataUrl || null,
+            chartType: report.chartType,
+            bandScore: report.overallBand,
+            reportId: report.id,
+          })
+        : undefined;
+      draftResult = setTask1Draft((prev) =>
+        isReportForTask1Draft(report, prev)
+          ? { ...prev, selectedTopicId: topicId || prev.selectedTopicId, gradedReportId: report.id }
+          : prev
+      );
+    } else {
+      draftResult = setTask2Draft((prev) => {
+        const stillSameDraft =
+          prev.selectedTopicId === report.topicId &&
+          (prev.selectedTopicId !== 'custom' || prev.customPrompt.trim() === report.prompt);
+        return stillSameDraft ? { ...prev, gradedReportId: report.id } : prev;
+      });
+    }
+
+    setTemporaryReports((prev) => ({
+      ...prev,
+      [report.taskType]: draftResult.ok ? undefined : { report, saveResult },
+    }));
   };
 
   const handleEvaluateDraft = async () => {
@@ -1279,15 +1357,15 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
         (selectedTask1TopicItem?.isBuiltIn ? selectedTask1TopicItem.chartType : undefined)
       : undefined;
 
-    // Archive known chart types immediately. Otherwise use the evaluation result.
-    if (initialChartType) {
-      upsertTask1TopicBank({
-        topicId: task1Draft.selectedTopicId,
-        prompt: activePrompt.trim(),
-        chartImage: task1Draft.image || null,
-        chartType: initialChartType,
-      });
-    }
+    // Archive a known chart type before grading.
+    const archivedTopicId = initialChartType
+      ? upsertTask1TopicBank({
+          topicId: task1Draft.selectedTopicId,
+          prompt: activePrompt.trim(),
+          chartImage: task1Draft.image || null,
+          chartType: initialChartType,
+        })
+      : undefined;
 
     if (!aiConfig.apiKey.trim()) {
       const missingKeyMsg =
@@ -1331,46 +1409,26 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
           ? `${TASK1_CHART_TYPE_ENGLISH[resolvedChartType]} · ${resolvedChartType}`
           : activeTopicTag;
 
-      let savedTask1TopicId: string | undefined;
-      if (activeTaskType === 'task1' && resolvedChartType) {
-        savedTask1TopicId = upsertTask1TopicBank({
-          topicId: task1Draft.selectedTopicId,
-          prompt: activePrompt.trim(),
-          chartImage: task1Draft.image || null,
-          chartType: resolvedChartType,
-          bandScore: newReport.overallBand,
-          reportId: newReport.id,
-        });
+      let topicId = task2Draft.selectedTopicId;
+      if (activeTaskType === 'task1') {
+        const selectedId = archivedTopicId || task1Draft.selectedTopicId;
+        const existingTopic = task1TopicBank.find(
+          (item) => item.prompt.trim().toLowerCase() === activePrompt.trim().toLowerCase()
+        );
+        topicId = selectedId && selectedId !== 'custom'
+          ? selectedId
+          : existingTopic?.id || `t1-user-${newReport.id}`;
       }
 
-      const enrichedReport: WritingEvaluationReport = {
+      saveDraftReport({
         ...newReport,
         taskType: activeTaskType,
         firstCriterionLabel: activeTaskType === 'task1' ? 'TA' : 'TR',
-        topicId:
-          activeTaskType === 'task1'
-            ? savedTask1TopicId || task1Draft.selectedTopicId
-            : task2Draft.selectedTopicId,
+        topicId,
         topicTag: resolvedTopicTag,
         chartType: resolvedChartType,
         image: activeTaskType === 'task1' ? task1Draft.image || null : null,
-        chartImageDataUrl:
-          activeTaskType === 'task1' ? task1Draft.image || null : null,
-      };
-
-      onSaveReport(enrichedReport);
-      if (activeTaskType === 'task1') {
-        setTask1Draft((prev) => ({
-          ...prev,
-          selectedTopicId: savedTask1TopicId || prev.selectedTopicId,
-          gradedReportId: enrichedReport.id,
-        }));
-      } else {
-        setTask2Draft((prev) => ({
-          ...prev,
-          gradedReportId: enrichedReport.id,
-        }));
-      }
+      });
     } catch (err) {
       const msg =
         err instanceof Error
@@ -1407,6 +1465,11 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
     reportId: string,
     taskType: WritingTaskType
   ) => {
+    const temporary = temporaryReports[taskType];
+    if (temporary?.report.id === reportId) {
+      setTemporaryReports((prev) => ({ ...prev, [taskType]: undefined }));
+      if (!temporary.saveResult.ok) return;
+    }
     onDeleteReport(reportId, taskType);
     if (taskType === 'task1' && task1Draft.gradedReportId === reportId) {
       setTask1Draft((prev) => ({ ...prev, gradedReportId: null }));
@@ -2548,10 +2611,10 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                         )
                       }
                       className="skeuo-btn-light inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium text-[#7A7873] hover:text-[#EA5B25]"
-                      title="删除此条批改记录"
+                      title={reportSaveFailure ? '关闭未保存的报告' : '删除此条批改记录'}
                     >
                       <Trash2 className="h-3 w-3" />
-                      <span>删除</span>
+                      <span>{reportSaveFailure ? '关闭报告' : '删除'}</span>
                     </button>
                     <button
                       type="button"
@@ -2562,6 +2625,23 @@ export const WritingModule: React.FC<WritingModuleProps> = ({
                       <span>写篇新的</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {reportSaveFailure && (
+                <div className="flex flex-wrap items-center gap-2 border-b border-[#DFC5B8] bg-[#F9EFEA] px-4 py-3 text-xs text-[#A93812]">
+                  <p role="status" className="flex-1 basis-48">
+                    {reportSaveFailure === 'quota' ? '浏览器存储空间不足。' : '浏览器暂时无法写入本地存储。'}
+                    本次批改已完成，报告暂留在当前写作页，尚未保存到历史。
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isEvaluating}
+                    onClick={() => saveDraftReport(activeRightReport)}
+                    className="skeuo-btn-light rounded-lg px-2.5 py-1 font-medium disabled:opacity-60"
+                  >
+                    重试保存
+                  </button>
                 </div>
               )}
 
